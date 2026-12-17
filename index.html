@@ -1,20 +1,25 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
+  <!-- Viewport and character encoding for Chromebooks and mobile screens -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Steal an Egg 3D — Chromebook Edition</title>
+  <title>Run for Egg — Steal an Egg 3D</title>
+  <!-- Three.js r128 for 3D rendering with automatic 2D canvas fallback if blocked -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <style>
     :root {
-      --panel: rgba(15, 23, 42, 0.88);
-      --border: rgba(255, 255, 255, 0.18);
+      --bg-dark: #0f172a;
+      --panel-bg: rgba(15, 23, 42, 0.88);
+      --panel-border: rgba(255, 255, 255, 0.18);
+      --text-main: #f8fafc;
+      --text-muted: #cbd5e1;
       --gold: #fbbf24;
       --green: #4ade80;
-      --red: #fb7185;
       --sky: #38bdf8;
       --purple: #c084fc;
-      --text: #f8fafc;
+      --rose: #fb7185;
     }
 
     * {
@@ -29,22 +34,23 @@
       width: 100%;
       height: 100%;
       overflow: hidden;
-      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
-      background: #0f172a;
-      color: var(--text);
+      font-family: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg-dark);
+      color: var(--text-main);
     }
 
+    /* Full-bleed render canvas */
     #gameCanvas {
-      display: block;
-      width: 100%;
-      height: 100%;
       position: fixed;
       inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
       z-index: 1;
       pointer-events: none;
     }
 
-    /* Compact Chromebook HUD (tuned for 1366x768) */
+    /* Top HUD bar */
     #hud {
       position: fixed;
       top: 0;
@@ -53,63 +59,105 @@
       padding: 8px 12px;
       display: flex;
       justify-content: space-between;
-      align-items: center;
+      align-items: flex-start;
       gap: 8px;
+      z-index: 120;
       pointer-events: none;
-      z-index: 100;
     }
 
-    .hud-row {
+    .hud-group {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       gap: 6px;
-      flex-wrap: wrap;
       pointer-events: auto;
     }
 
-    .pill {
-      background: var(--panel);
-      border: 1.5px solid var(--border);
+    .stat-pill {
+      background: var(--panel-bg);
+      border: 1.5px solid var(--panel-border);
       border-radius: 999px;
       padding: 4px 11px;
-      font-size: 0.86rem;
+      font-size: 0.85rem;
       font-weight: 700;
-      display: flex;
+      display: inline-flex;
       align-items: center;
       gap: 5px;
-      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);
       white-space: nowrap;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
     }
 
-    .pill.money { border-color: var(--gold); color: #fde68a; }
-    .pill.income { border-color: var(--green); color: #bbf7d0; }
-    .pill.eggs { border-color: var(--sky); color: #bae6fd; }
-    .pill.speed { border-color: var(--purple); color: #e9d5ff; }
-    .pill.map-pill { border-color: rgba(255,255,255,0.28); color: #f1f5f9; }
+    .stat-pill.eggs { border-color: var(--gold); color: #fef08a; }
+    .stat-pill.income { border-color: var(--green); color: #bbf7d0; }
+    .stat-pill.holding { border-color: var(--sky); color: #bae6fd; }
+    .stat-pill.map { border-color: var(--purple); color: #f3e8ff; }
 
     .btn {
-      background: var(--panel);
-      border: 1.5px solid var(--border);
-      color: #fff;
+      background: var(--panel-bg);
+      border: 1.5px solid var(--panel-border);
+      color: var(--text-main);
       border-radius: 10px;
-      padding: 5px 10px;
+      padding: 6px 11px;
       font-family: inherit;
       font-size: 0.82rem;
       font-weight: 700;
       cursor: pointer;
       pointer-events: auto;
-      display: flex;
+      display: inline-flex;
       align-items: center;
       gap: 5px;
-      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.3);
+      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.35);
+      transition: transform 0.08s ease, filter 0.12s ease, background 0.12s ease;
+    }
+
+    .btn:hover:not(:disabled) {
+      filter: brightness(1.15);
+      transform: translateY(-1px);
+    }
+
+    .btn:active:not(:disabled) {
+      transform: translateY(0);
+      filter: brightness(0.95);
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-upgrades {
+      background: #15803d;
+      border-color: #86efac;
+    }
+
+    .btn-maps {
+      background: #b45309;
+      border-color: #fde047;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #16a34a, #0d9488);
+      border: 2px solid #86efac;
+      color: #ffffff;
+      border-radius: 12px;
+      padding: 11px 22px;
+      font-size: 1rem;
+      font-weight: 800;
+      cursor: pointer;
+      pointer-events: auto;
+      width: 100%;
+      box-shadow: 0 6px 18px rgba(22, 163, 74, 0.35);
       transition: transform 0.08s ease, filter 0.12s ease;
     }
 
-    .btn:hover:not(:disabled) { filter: brightness(1.16); transform: translateY(-1px); }
-    .btn:active:not(:disabled) { transform: translateY(0); filter: brightness(0.95); }
-    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
-    .btn-upgrade { background: #15803d; border-color: #86efac; }
-    .btn-maps { background: #b45309; border-color: #fde047; }
+    .btn-primary:hover {
+      filter: brightness(1.12);
+      transform: translateY(-1px);
+    }
+
+    .btn-primary:active {
+      transform: translateY(0);
+    }
 
     .kbd {
       display: inline-block;
@@ -120,182 +168,193 @@
       padding: 0 5px;
       font-size: 0.72rem;
       font-weight: 700;
-      color: #fff;
+      color: #ffffff;
       line-height: 1.35;
     }
 
-    /* Status Banner */
-    #statusBanner {
+    /* Alert & prompt banners */
+    #chaseBanner {
       position: fixed;
-      top: 48px;
+      top: 52px;
       left: 50%;
       transform: translateX(-50%);
-      z-index: 12;
+      z-index: 40;
       pointer-events: none;
-      background: rgba(15, 23, 42, 0.9);
-      border: 2px solid #fde047;
-      color: #fef08a;
+      background: rgba(136, 19, 55, 0.92);
+      border: 2px solid var(--rose);
+      color: #ffe4e6;
       border-radius: 999px;
-      padding: 4px 16px;
-      font-size: 0.88rem;
-      font-weight: 700;
+      padding: 5px 16px;
+      font-size: 0.86rem;
+      font-weight: 800;
       display: none;
       white-space: nowrap;
     }
 
-    #statusBanner.danger {
-      border-color: #fb7185;
-      color: #fecdd3;
-      background: rgba(136, 19, 55, 0.92);
-    }
-
-    /* Compact Interact Prompt */
-    #interactPrompt {
+    #actionPrompt {
       position: fixed;
-      bottom: 66px;
+      bottom: 64px;
       left: 50%;
       transform: translateX(-50%);
-      z-index: 12;
+      z-index: 40;
       pointer-events: none;
-      background: rgba(15, 23, 42, 0.9);
+      background: rgba(15, 23, 42, 0.92);
       border: 2px solid var(--sky);
       color: #e0f2fe;
       border-radius: 12px;
-      padding: 6px 14px;
+      padding: 7px 14px;
       font-size: 0.86rem;
       font-weight: 700;
       display: none;
+      white-space: nowrap;
     }
 
-    /* Toast */
-    #toast {
+    #toastBox {
       position: fixed;
-      top: 84px;
+      top: 90px;
       left: 50%;
       transform: translateX(-50%);
-      z-index: 25;
-      background: rgba(15, 23, 42, 0.94);
-      border: 2px solid var(--sky);
-      color: #fff;
-      border-radius: 12px;
-      padding: 7px 14px;
-      font-weight: 700;
-      font-size: 0.88rem;
-      opacity: 0;
+      z-index: 90;
       pointer-events: none;
+      background: rgba(15, 23, 42, 0.95);
+      border: 2px solid var(--gold);
+      color: #fef9c3;
+      border-radius: 12px;
+      padding: 7px 15px;
+      font-size: 0.86rem;
+      font-weight: 700;
+      opacity: 0;
       transition: opacity 0.2s ease;
       white-space: nowrap;
     }
-    #toast.show { opacity: 1; }
 
-    /* Bottom-left Compact Keybind Legend */
-    #keyLegend {
+    #toastBox.visible {
+      opacity: 1;
+    }
+
+    /* Dismissible controls legend */
+    #controlsLegend {
       position: fixed;
       bottom: 10px;
       left: 10px;
-      z-index: 11;
-      background: rgba(15, 23, 42, 0.84);
-      border: 1.5px solid rgba(255, 255, 255, 0.16);
+      z-index: 50;
+      background: rgba(15, 23, 42, 0.88);
+      border: 1.5px solid var(--panel-border);
       border-radius: 10px;
-      padding: 6px 28px 6px 10px;
-      font-size: 0.74rem;
+      padding: 7px 30px 7px 11px;
+      font-size: 0.75rem;
+      color: var(--text-muted);
       display: flex;
       flex-wrap: wrap;
-      gap: 8px;
-      max-width: 78vw;
-      pointer-events: auto;
-      color: #cbd5e1;
       align-items: center;
+      gap: 8px;
+      max-width: 76vw;
+      pointer-events: auto;
     }
 
-    #keyLegend.hidden {
+    #controlsLegend.hidden {
       display: none;
     }
 
     #closeLegendBtn {
       position: absolute;
-      top: 3px;
-      right: 5px;
+      top: 4px;
+      right: 6px;
       background: transparent;
       border: none;
       color: #94a3b8;
-      font-size: 0.95rem;
+      font-size: 1rem;
       font-weight: 800;
-      cursor: pointer;
       line-height: 1;
-      padding: 2px 4px;
-      border-radius: 4px;
+      padding: 2px 5px;
+      border-radius: 5px;
+      cursor: pointer;
     }
 
     #closeLegendBtn:hover {
-      color: #f8fafc;
+      color: #ffffff;
       background: rgba(255, 255, 255, 0.14);
     }
 
-    /* Bottom-right Sprint Stamina Bar */
-    #staminaBox {
+    /* Bottom-right dash cooldown indicator */
+    #dashStatus {
       position: fixed;
       bottom: 10px;
       right: 10px;
-      z-index: 11;
-      background: rgba(15, 23, 42, 0.84);
+      z-index: 50;
+      pointer-events: none;
+      background: rgba(15, 23, 42, 0.88);
       border: 1.5px solid var(--sky);
       border-radius: 10px;
-      padding: 6px 10px;
+      padding: 6px 11px;
       font-size: 0.76rem;
       font-weight: 700;
       display: flex;
       align-items: center;
       gap: 8px;
-      pointer-events: none;
     }
 
-    .bar-track {
+    .meter-track {
       width: 68px;
       height: 8px;
+      border-radius: 999px;
       background: rgba(255, 255, 255, 0.18);
-      border-radius: 99px;
       overflow: hidden;
     }
-    .bar-fill {
+
+    .meter-fill {
       height: 100%;
       width: 100%;
       background: var(--sky);
+      transition: width 0.06s linear;
     }
 
-    /* Modals */
-    .overlay {
+    /* Modals & Start Overlay */
+    .modal-backdrop {
       position: fixed;
       inset: 0;
       z-index: 300;
-      background: rgba(6, 12, 24, 0.76);
+      background: rgba(6, 12, 24, 0.78);
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 12px;
+      padding: 14px;
       pointer-events: auto;
     }
-    .overlay.hidden {
+
+    .modal-backdrop.hidden {
       display: none;
       pointer-events: none;
     }
 
-    .card {
+    .modal-card {
       position: relative;
       width: 100%;
-      max-width: 500px;
-      max-height: 92vh;
+      max-width: 520px;
+      max-height: 90vh;
       overflow-y: auto;
       background: #0f172a;
       border: 2px solid rgba(255, 255, 255, 0.22);
       border-radius: 20px;
-      padding: 20px;
+      padding: 22px;
       text-align: center;
-      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
-      pointer-events: auto;
+      box-shadow: 0 22px 54px rgba(0, 0, 0, 0.65);
     }
 
-    .modal-close-x {
+    .modal-title {
+      font-size: 1.65rem;
+      font-weight: 900;
+      color: var(--gold);
+      margin-bottom: 4px;
+    }
+
+    .modal-sub {
+      font-size: 0.86rem;
+      color: var(--text-muted);
+      margin-bottom: 14px;
+    }
+
+    .close-x {
       position: absolute;
       top: 12px;
       right: 12px;
@@ -304,1048 +363,1459 @@
       border-radius: 8px;
       border: 1.5px solid rgba(255, 255, 255, 0.25);
       background: rgba(255, 255, 255, 0.08);
-      color: #f8fafc;
+      color: #ffffff;
       font-size: 1.15rem;
       font-weight: 800;
       line-height: 1;
       cursor: pointer;
-      display: flex;
+      display: inline-flex;
       align-items: center;
       justify-content: center;
-      transition: background 0.12s ease, transform 0.08s ease;
     }
-    .modal-close-x:hover { background: rgba(251, 113, 133, 0.35); border-color: #fb7185; }
-    .modal-close-x:active { transform: scale(0.95); }
+
+    .close-x:hover {
+      background: rgba(251, 113, 133, 0.35);
+      border-color: var(--rose);
+    }
 
     .rarity-grid {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
-      gap: 6px;
-      margin: 10px 0 14px;
+      gap: 7px;
+      margin-bottom: 16px;
       text-align: left;
     }
-    .rarity-item {
-      background: rgba(255,255,255,0.06);
-      border: 1px solid rgba(255,255,255,0.12);
-      border-radius: 8px;
-      padding: 6px 8px;
+
+    .rarity-chip {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 10px;
+      padding: 7px 10px;
+      font-size: 0.8rem;
       display: flex;
       align-items: center;
       gap: 8px;
-      font-size: 0.78rem;
     }
-    .dot {
+
+    .egg-swatch {
       width: 14px;
       height: 18px;
       border-radius: 50% 50% 48% 48% / 60% 60% 40% 40%;
       flex-shrink: 0;
     }
 
-    .menu-list {
+    .card-stack {
       display: flex;
       flex-direction: column;
-      gap: 8px;
-      margin: 12px 0 14px;
+      gap: 9px;
+      margin: 12px 0 16px;
       text-align: left;
     }
 
-    .menu-item {
-      background: rgba(255,255,255,0.06);
-      border: 2px solid rgba(255,255,255,0.12);
+    .option-card {
+      background: rgba(255, 255, 255, 0.06);
+      border: 2px solid rgba(255, 255, 255, 0.14);
       border-radius: 12px;
-      padding: 10px 12px;
+      padding: 11px 13px;
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 10px;
       cursor: pointer;
-      pointer-events: auto;
-      transition: border-color 0.12s ease, background 0.12s ease, transform 0.08s ease;
+      transition: background 0.12s ease, border-color 0.12s ease, transform 0.08s ease;
     }
-    .menu-item:hover {
-      background: rgba(255, 255, 255, 0.11);
-      border-color: rgba(255, 255, 255, 0.32);
+
+    .option-card:hover {
+      background: rgba(255, 255, 255, 0.12);
+      border-color: rgba(255, 255, 255, 0.34);
     }
-    .menu-item:active { transform: scale(0.99); }
-    .menu-item.selected {
+
+    .option-card.selected {
       border-color: var(--sky);
       background: rgba(56, 189, 248, 0.16);
     }
-    .menu-item.active {
+
+    .option-card.active-map {
       border-color: var(--green);
     }
-    .menu-item h4 { font-size: 0.96rem; margin-bottom: 2px; }
-    .menu-item p { font-size: 0.78rem; color: #cbd5e1; }
 
-    #cdnError {
-      position: fixed;
-      inset: 0;
-      z-index: 99;
-      background: #0f172a;
-      color: #f8fafc;
-      display: none;
-      align-items: center;
-      justify-content: center;
-      padding: 20px;
-      text-align: center;
+    .option-card h4 {
+      font-size: 0.95rem;
+      margin-bottom: 2px;
     }
-    #cdnError .box {
-      max-width: 520px;
-      background: #1e293b;
-      border: 2px solid #fb7185;
-      border-radius: 16px;
-      padding: 22px;
+
+    .option-card p {
+      font-size: 0.78rem;
+      color: var(--text-muted);
     }
-    #cdnError code {
-      background: #0f172a;
-      padding: 2px 6px;
-      border-radius: 4px;
-      color: #fde047;
+
+    .footer-note {
+      margin-top: 10px;
+      font-size: 0.78rem;
+      color: #94a3b8;
     }
   </style>
 </head>
 <body>
+  <!-- Main game canvas (WebGL Three.js when available, 2D Canvas fallback otherwise) -->
   <canvas id="gameCanvas"></canvas>
 
-  <!-- Fallback if school Wi-Fi blocks Three.js CDN -->
-  <div id="cdnError">
-    <div class="box">
-      <h2 style="color:#fb7185;margin-bottom:8px;">⚠️ Three.js Could Not Load</h2>
-      <p style="font-size:0.92rem;color:#cbd5e1;margin-bottom:12px;">
-        Your school Wi-Fi may be blocking the external <code>cdnjs.cloudflare.com</code> script.
-      </p>
-      <p style="font-size:0.88rem;line-height:1.5;color:#e2e8f0;text-align:left;">
-        <strong>How to fix for GitHub Pages:</strong><br/>
-        1. Download <code>three.min.js</code> (Three.js r128) and upload it to the same folder as <code>index.html</code>.<br/>
-        2. Change the script tag in <code>index.html</code> to:<br/>
-        <code>&lt;script src="three.min.js"&gt;&lt;/script&gt;</code>
-      </p>
+  <!-- Top HUD -->
+  <header id="hud">
+    <div class="hud-group">
+      <div class="stat-pill eggs">🥚 <span id="hudEggs">0</span></div>
+      <div class="stat-pill income">⚡ +<span id="hudRate">0.0</span>/s</div>
+      <div class="stat-pill holding">🎒 <span id="hudHeld">None</span></div>
+      <div class="stat-pill map">🗺️ <span id="hudMap">Sunny Barn</span></div>
     </div>
-  </div>
-
-  <!-- Compact HUD -->
-  <div id="hud">
-    <div class="hud-row">
-      <div class="pill money">💵 $<span id="moneyVal">0</span></div>
-      <div class="pill income">📈 +$<span id="incomeVal">0</span>/s</div>
-      <div class="pill eggs">🥚 <span id="eggsVal">0</span></div>
-      <div class="pill speed">👟 Lv.<span id="speedLvVal">1</span></div>
-      <div class="pill map-pill">📍 <span id="mapNameVal">Sunny Farm</span></div>
+    <div class="hud-group">
+      <button type="button" class="btn btn-upgrades" id="openUpgradesBtn">⬆️ Upgrades <span class="kbd">U</span></button>
+      <button type="button" class="btn btn-maps" id="openMapsBtn">🗺️ Maps <span class="kbd">M</span></button>
+      <button type="button" class="btn" id="toggleControlsBtn" title="Toggle Controls (H)">❓ <span class="kbd">H</span></button>
+      <button type="button" class="btn" id="pauseBtn" title="Pause / Sound (P)"><span id="hudAudioIcon">🔊</span> <span class="kbd">P</span></button>
     </div>
-    <div class="hud-row">
-      <button class="btn btn-upgrade" id="upgradeBtn" tabindex="-1">⚡ Upgrades <span class="kbd">U</span></button>
-      <button class="btn btn-maps" id="mapsBtn" tabindex="-1">🗺️ Maps <span class="kbd">M</span></button>
-      <button class="btn" id="controlsToggleBtn" tabindex="-1" title="Show/Hide Controls (H)">❓ <span class="kbd">H</span></button>
-      <button class="btn" id="pauseMuteBtn" tabindex="-1"><span id="audioIcon">🔊</span> <span class="kbd">P</span></button>
-    </div>
-  </div>
+  </header>
 
-  <div id="statusBanner">🐔 CHASING! Bring egg to the Barn!</div>
-  <div id="interactPrompt">Press <span class="kbd">Space</span> or <span class="kbd">F</span> to steal egg</div>
-  <div id="toast"></div>
+  <!-- Status banners & toast -->
+  <div id="chaseBanner">🐔 CHICKEN GUARDIAN CHASING! Reach the Barn Base!</div>
+  <div id="actionPrompt">Press <span class="kbd">F</span> or <span class="kbd">E</span> to Steal Egg</div>
+  <div id="toastBox"></div>
 
-  <!-- Keyboard Legend -->
-  <div id="keyLegend">
-    <button id="closeLegendBtn" title="Hide Controls (H)" tabindex="-1">×</button>
+  <!-- Dismissible on-screen controls legend -->
+  <aside id="controlsLegend" aria-label="Controls Legend">
+    <button type="button" id="closeLegendBtn" title="Hide Controls (H)" aria-label="Hide Controls">×</button>
     <span><span class="kbd">WASD</span> / <span class="kbd">Arrows</span> Move</span>
-    <span><span class="kbd">Q</span>/<span class="kbd">E</span> Camera</span>
-    <span><span class="kbd">Space</span>/<span class="kbd">F</span> Grab &amp; Place</span>
-    <span><span class="kbd">Shift</span> Sprint</span>
+    <span><span class="kbd">Space</span> Jump</span>
+    <span><span class="kbd">Shift</span> Dash</span>
+    <span><span class="kbd">F</span> / <span class="kbd">E</span> Grab &amp; Place</span>
+    <span><span class="kbd">Q</span> Camera Turn</span>
     <span><span class="kbd">U</span> Upgrades</span>
-    <span><span class="kbd">M</span>/<span class="kbd">Tab</span> Maps</span>
-    <span><span class="kbd">H</span> Controls</span>
-    <span><span class="kbd">P</span> Pause/Mute</span>
-    <span><span class="kbd">Esc</span> Close</span>
+    <span><span class="kbd">M</span> Maps</span>
+    <span><span class="kbd">H</span> Legend</span>
+    <span><span class="kbd">P</span> Pause</span>
+  </aside>
+
+  <!-- Dash cooldown indicator -->
+  <div id="dashStatus">
+    <span><span class="kbd">Shift</span> Dash</span>
+    <span class="meter-track"><span class="meter-fill" id="dashFill"></span></span>
   </div>
 
-  <!-- Sprint Bar -->
-  <div id="staminaBox">
-    <span><span class="kbd">Shift</span> Sprint</span>
-    <span class="bar-track"><span class="bar-fill" id="staminaFill"></span></span>
-  </div>
-
-  <!-- Start Modal -->
-  <div class="overlay" id="startOverlay">
-    <div class="card">
-      <div class="logo">STEAL AN EGG 3D</div>
-      <p class="subtitle">Chromebook Edition • Full Keyboard Controls • 60 FPS Low-Power WebGL</p>
+  <!-- Start Screen Modal -->
+  <div class="modal-backdrop" id="startModal">
+    <div class="modal-card">
+      <h1 class="modal-title">RUN FOR EGG</h1>
+      <p class="modal-sub">Steal rare eggs, return to the Barn Base for passive egg income, and outrun the Chicken Guardian.</p>
 
       <div class="rarity-grid">
-        <div class="rarity-item"><span class="dot" style="background:#f8fafc"></span><div><b>Common</b> • $2/s</div></div>
-        <div class="rarity-item"><span class="dot" style="background:#38bdf8"></span><div><b>Rare</b> • $8/s</div></div>
-        <div class="rarity-item"><span class="dot" style="background:#c084fc"></span><div><b>Epic</b> • $22/s</div></div>
-        <div class="rarity-item"><span class="dot" style="background:#fbbf24"></span><div><b>Legendary</b> • $60/s</div></div>
-        <div class="rarity-item" style="grid-column: span 2;"><span class="dot" style="background:linear-gradient(135deg,#f43f5e,#fde047,#38bdf8)"></span><div><b>Mythic Egg</b> • $180/s passive cash!</div></div>
+        <div class="rarity-chip"><span class="egg-swatch" style="background:#f8fafc"></span><div><b>Common</b> • +1.0/s</div></div>
+        <div class="rarity-chip"><span class="egg-swatch" style="background:#38bdf8"></span><div><b>Rare</b> • +3.5/s</div></div>
+        <div class="rarity-chip"><span class="egg-swatch" style="background:#c084fc"></span><div><b>Epic</b> • +9.0/s</div></div>
+        <div class="rarity-chip"><span class="egg-swatch" style="background:#fb7185"></span><div><b>Mythic</b> • +24.0/s</div></div>
       </div>
 
-      <button class="primary-btn" id="playBtn">▶ PLAY (Press Enter or Space)</button>
-      <p style="font-size:0.78rem;color:#94a3b8;margin-top:10px;">
-        No mouse required! Use <b>WASD/Arrows</b> to move, <b>Q/E</b> to rotate camera, <b>Space/F</b> to grab eggs.
-      </p>
-  <!-- Maps Modal (Keyboard & Mouse Friendly) -->
-  <div class="overlay hidden" id="mapsOverlay">
-    <div class="card">
-      <button class="modal-close-x" id="closeMapsX" title="Close (Esc)" aria-label="Close Maps">×</button>
-      <h2 style="font-size:1.45rem;color:#fde047;margin-bottom:4px;">🗺️ Unlock &amp; Switch Maps</h2>
-      <p class="subtitle">Click a map card/button or use <span class="kbd">↑</span>/<span class="kbd">↓</span> + <span class="kbd">Enter</span>.</p>
-      <div class="menu-list" id="mapList"></div>
-      <button class="primary-btn" id="closeMapsBtn">Close (Esc)</button>
+      <button type="button" class="btn-primary" id="startGameBtn">▶ START GAME (Click, Space, or Enter)</button>
+      <p class="footer-note">Chromebook Ready • Local Auto-Save Enabled • Click or use keyboard anytime</p>
     </div>
   </div>
 
-  <!-- Upgrades Modal (Keyboard & Mouse Friendly) -->
-  <div class="overlay hidden" id="upgradesOverlay">
-    <div class="card">
-      <button class="modal-close-x" id="closeUpgradesX" title="Close (Esc)" aria-label="Close Upgrades">×</button>
-      <h2 style="font-size:1.45rem;color:#86efac;margin-bottom:4px;">⚡ Speed &amp; Stamina Upgrades</h2>
-      <p class="subtitle">Click an upgrade or use <span class="kbd">↑</span>/<span class="kbd">↓</span> + <span class="kbd">Enter</span>. Current speed: <b id="upgradeSpeedReadout">9.0</b></p>
-      <div class="menu-list" id="upgradeList"></div>
-      <button class="primary-btn" id="closeUpgradesBtn">Close (Esc)</button>
+  <!-- Upgrades Modal -->
+  <div class="modal-backdrop hidden" id="upgradesModal">
+    <div class="modal-card">
+      <button type="button" class="close-x" id="closeUpgradesX" title="Close (Esc)" aria-label="Close Upgrades">×</button>
+      <h2 class="modal-title" style="font-size:1.35rem;color:#86efac;">⬆️ Egg Upgrades</h2>
+      <p class="modal-sub">Spend eggs collected in your bank to boost speed, egg value, passive income, and dash.</p>
+      <div class="card-stack" id="upgradesList"></div>
+      <button type="button" class="btn-primary" id="closeUpgradesBtn">Done (Esc)</button>
+    </div>
+  </div>
+
+  <!-- Maps Modal -->
+  <div class="modal-backdrop hidden" id="mapsModal">
+    <div class="modal-card">
+      <button type="button" class="close-x" id="closeMapsX" title="Close (Esc)" aria-label="Close Maps">×</button>
+      <h2 class="modal-title" style="font-size:1.35rem;color:#fde047;">🗺️ Unlock &amp; Travel Maps</h2>
+      <p class="modal-sub">Unlock new arenas with eggs for higher rarity spawns and faster guardians.</p>
+      <div class="card-stack" id="mapsList"></div>
+      <button type="button" class="btn-primary" id="closeMapsBtn">Done (Esc)</button>
     </div>
   </div>
 
   <!-- Pause Modal -->
-  <div class="overlay hidden" id="pauseOverlay">
-    <div class="card">
-      <button class="modal-close-x" id="closePauseX" title="Resume (Esc)" aria-label="Close Pause">×</button>
-      <h2 style="font-size:1.5rem;color:#fde047;margin-bottom:6px;">⏸ Paused</h2>
-      <p class="subtitle">Progress saves automatically to this Chromebook.</p>
-      <div class="menu-list">
-        <div class="menu-item">
-          <div><h4>Sound Effects</h4><p id="muteStatusText">Audio is currently ON</p></div>
-          <button class="btn" id="toggleMuteBtn">Toggle Mute (<span class="kbd">V</span>)</button>
+  <div class="modal-backdrop hidden" id="pauseModal">
+    <div class="modal-card">
+      <button type="button" class="close-x" id="closePauseX" title="Resume (Esc)" aria-label="Close Pause">×</button>
+      <h2 class="modal-title" style="font-size:1.4rem;">⏸ Game Paused</h2>
+      <p class="modal-sub">Your eggs, upgrades, unlocked maps, and legend setting are saved automatically.</p>
+      <div class="card-stack">
+        <div class="option-card" id="audioToggleCard">
+          <div>
+            <h4>Sound Effects</h4>
+            <p id="audioStatusLabel">Sound is currently ON</p>
+          </div>
+          <button type="button" class="btn" id="toggleAudioBtn">Toggle Audio</button>
         </div>
       </div>
-      <button class="primary-btn" id="resumeBtn">Resume Game (<span class="kbd">P</span> / <span class="kbd">Esc</span>)</button>
+      <button type="button" class="btn-primary" id="resumeGameBtn">Resume (Space / Enter / Esc)</button>
     </div>
   </div>
 
   <script>
-    (() => {
-      // Check if Three.js loaded (school Wi-Fi CDN fallback)
-      if (typeof THREE === 'undefined') {
-        document.getElementById('cdnError').style.display = 'flex';
-        return;
-      }
+    (function () {
+      'use strict';
 
-      // ============================================================
-      // 1. AUDIO ENGINE (Web Audio API - zero external files)
-      // ============================================================
-      const AudioSys = {
-        ctx: null,
-        muted: false,
-        init() {
-          if (!this.ctx) {
-            const Ctx = window.AudioContext || window.webkitAudioContext;
-            if (Ctx) this.ctx = new Ctx();
-          }
-          if (this.ctx && this.ctx.state === 'suspended') {
-            this.ctx.resume().catch(() => {});
-          }
-        },
-        play(type) {
-          if (this.muted || !this.ctx) return;
-          const now = this.ctx.currentTime;
-          const osc = this.ctx.createOscillator();
-          const gain = this.ctx.createGain();
-          osc.connect(gain);
-          gain.connect(this.ctx.destination);
-
-          if (type === 'pickup') {
-            osc.type = 'sine';
-            osc.frequency.setValueAtTime(520, now);
-            osc.frequency.exponentialRampToValueAtTime(880, now + 0.12);
-            gain.gain.setValueAtTime(0.12, now);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
-            osc.start(now); osc.stop(now + 0.17);
-          } else if (type === 'cluck') {
-            osc.type = 'sawtooth';
-            osc.frequency.setValueAtTime(320, now);
-            osc.frequency.exponentialRampToValueAtTime(160, now + 0.08);
-            osc.frequency.setValueAtTime(400, now + 0.1);
-            osc.frequency.exponentialRampToValueAtTime(190, now + 0.2);
-            gain.gain.setValueAtTime(0.11, now);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
-            osc.start(now); osc.stop(now + 0.25);
-          } else if (type === 'deposit') {
-            osc.type = 'triangle';
-            osc.frequency.setValueAtTime(587, now);
-            osc.frequency.setValueAtTime(784, now + 0.07);
-            osc.frequency.setValueAtTime(1046, now + 0.14);
-            gain.gain.setValueAtTime(0.14, now);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
-            osc.start(now); osc.stop(now + 0.32);
-          } else if (type === 'caught') {
-            osc.type = 'square';
-            osc.frequency.setValueAtTime(180, now);
-            osc.frequency.exponentialRampToValueAtTime(65, now + 0.28);
-            gain.gain.setValueAtTime(0.12, now);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
-            osc.start(now); osc.stop(now + 0.31);
-          } else if (type === 'upgrade') {
-            osc.type = 'sine';
-            osc.frequency.setValueAtTime(440, now);
-            osc.frequency.setValueAtTime(659, now + 0.07);
-            osc.frequency.setValueAtTime(880, now + 0.14);
-            gain.gain.setValueAtTime(0.13, now);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
-            osc.start(now); osc.stop(now + 0.28);
-          }
-        }
-      };
-
-      // ============================================================
-      // 2. DATA: EGG RARITIES & 4 UNLOCKABLE MAPS
-      // ============================================================
-      const EGG_TYPES = [
-        { id: 'common',    name: 'Common Egg',    rate: 2,   color: 0xf8fafc, emissive: 0x334155 },
-        { id: 'rare',      name: 'Rare Egg',      rate: 8,   color: 0x38bdf8, emissive: 0x0369a1 },
-        { id: 'epic',      name: 'Epic Egg',      rate: 22,  color: 0xc084fc, emissive: 0x6b21a8 },
-        { id: 'legendary', name: 'Legendary Egg', rate: 60,  color: 0xfbbf24, emissive: 0x92400e },
-        { id: 'mythic',    name: 'Mythic Egg',    rate: 180, color: 0xf43f5e, emissive: 0x9f1239, mythic: true }
+      // =====================================================================
+      // 1. GAME DEFINITIONS (EGG RARITIES, UPGRADES, AND 4 MAPS)
+      // =====================================================================
+      const EGG_RARITIES = [
+        { id: 'common',  name: 'Common Egg',  baseRate: 1.0,  valueMult: 1, colorHex: '#f8fafc', threeHex: 0xf8fafc },
+        { id: 'rare',    name: 'Rare Egg',    baseRate: 3.5,  valueMult: 2, colorHex: '#38bdf8', threeHex: 0x38bdf8 },
+        { id: 'epic',    name: 'Epic Egg',    baseRate: 9.0,  valueMult: 4, colorHex: '#c084fc', threeHex: 0xc084fc },
+        { id: 'mythic',  name: 'Mythic Egg',  baseRate: 24.0, valueMult: 8, colorHex: '#fb7185', threeHex: 0xfb7185 }
       ];
 
       const MAPS = [
         {
-          id: 'farm', name: 'Sunny Farm', cost: 0,
-          desc: 'Easy green pasture • Common to Legendary eggs',
-          sky: 0x7dd3fc, fog: 0xbae6fd, ground: 0x4ade80, groundAlt: 0x22c55e,
-          chickenColor: 0xffffff, patrolSpeed: 4.5, chaseSpeed: 9.0,
-          weights: [56, 28, 12, 4, 0]
+          id: 'sunny_barn',
+          name: 'Sunny Barn',
+          unlockCost: 0,
+          desc: 'Classic pasture & red barn • Balanced Common/Rare eggs',
+          skyHex: '#7dd3fc',
+          groundHex: '#4ade80',
+          barnZoneHex: '#86efac',
+          guardianHex: '#ffffff',
+          guardianPatrolSpeed: 4.2,
+          guardianChaseSpeed: 8.6,
+          weights: [55, 30, 12, 3]
         },
         {
-          id: 'forest', name: 'Mystic Forest', cost: 250,
-          desc: 'Shaded pine woods • Better Rare & Epic chances',
-          sky: 0x1e3a5f, fog: 0x1e3a5f, ground: 0x166534, groundAlt: 0x14532d,
-          chickenColor: 0xe2e8f0, patrolSpeed: 5.5, chaseSpeed: 11.2,
-          weights: [28, 34, 24, 11, 3]
+          id: 'golden_pasture',
+          name: 'Golden Pasture',
+          unlockCost: 35,
+          desc: 'Warm wheat fields • Better Rare & Epic egg chances',
+          skyHex: '#fde68a',
+          groundHex: '#eab308',
+          barnZoneHex: '#fef08a',
+          guardianHex: '#fffbeb',
+          guardianPatrolSpeed: 5.0,
+          guardianChaseSpeed: 10.4,
+          weights: [30, 38, 22, 10]
         },
         {
-          id: 'desert', name: 'Desert Canyon', cost: 1000,
-          desc: 'Sunlit dunes & cacti • High Legendary spawns',
-          sky: 0xfbbf24, fog: 0xfde68a, ground: 0xd97706, groundAlt: 0xb45309,
-          chickenColor: 0xfef3c7, patrolSpeed: 6.4, chaseSpeed: 13.5,
-          weights: [10, 22, 34, 24, 10]
+          id: 'night_coop',
+          name: 'Night Coop',
+          unlockCost: 110,
+          desc: 'Moonlit coop yard • Fast guardian & frequent Epic eggs',
+          skyHex: '#1e293b',
+          groundHex: '#334155',
+          barnZoneHex: '#475569',
+          guardianHex: '#e2e8f0',
+          guardianPatrolSpeed: 5.8,
+          guardianChaseSpeed: 12.2,
+          weights: [15, 30, 35, 20]
         },
         {
-          id: 'lava', name: 'Volcanic Lava Isle', cost: 5000,
-          desc: 'Molten rock & lava • Loaded with Mythic eggs!',
-          sky: 0x450a0a, fog: 0x7f1d1d, ground: 0x292524, groundAlt: 0x1c1917,
-          chickenColor: 0xfecaca, patrolSpeed: 7.4, chaseSpeed: 15.8,
-          weights: [0, 8, 22, 38, 32]
+          id: 'lava_valley',
+          name: 'Lava Valley',
+          unlockCost: 300,
+          desc: 'Scorched basalt & magma • High Mythic egg spawns!',
+          skyHex: '#450a0a',
+          groundHex: '#292524',
+          barnZoneHex: '#7f1d1d',
+          guardianHex: '#fecaca',
+          guardianPatrolSpeed: 6.6,
+          guardianChaseSpeed: 14.0,
+          weights: [5, 20, 35, 40]
         }
       ];
 
-      // ============================================================
-      // 3. SAVE STATE (localStorage)
-      // ============================================================
-      const SAVE_KEY = 'stealAnEgg3D_cb_v1';
-      let save = {
-        money: 0,
-        eggsBank: 0,
+      // Arena geometry constants (world units)
+      const ARENA_HALF_W = 24;
+      const ARENA_MIN_Z = -24;
+      const ARENA_MAX_Z = 24;
+      const BARN_SAFE_Z = 14;
+      const NEST_POS = { x: 0, z: -12 };
+      const BARN_DROP_POS = { x: 0, z: 18.5 };
+
+      // =====================================================================
+      // 2. PERSISTENT SAVE STATE (localStorage)
+      // =====================================================================
+      const SAVE_KEY = 'runForEgg3D_save_v2';
+      const defaultSave = {
+        eggs: 0,
         passiveRate: 0,
-        speedLevel: 1,
-        staminaLevel: 1,
-        unlockedMaps: ['farm'],
-        currentMap: 'farm',
-        pedestalEggs: [],
-        hideControls: false
+        speedLv: 1,
+        valueLv: 1,
+        incomeLv: 1,
+        dashLv: 1,
+        unlockedMaps: ['sunny_barn'],
+        selectedMap: 'sunny_barn',
+        depositedEggs: [],
+        hideLegend: false,
+        muted: false
       };
 
+      let save = Object.assign({}, defaultSave);
       try {
         const raw = localStorage.getItem(SAVE_KEY);
         if (raw) {
-          save = { ...save, ...JSON.parse(raw) };
-          if (!Array.isArray(save.unlockedMaps) || !save.unlockedMaps.includes('farm')) {
-            save.unlockedMaps = ['farm'];
+          const parsed = JSON.parse(raw);
+          save = Object.assign({}, defaultSave, parsed);
+          if (!Array.isArray(save.unlockedMaps) || save.unlockedMaps.length === 0) {
+            save.unlockedMaps = ['sunny_barn'];
           }
-          if (!Array.isArray(save.pedestalEggs)) save.pedestalEggs = [];
+          if (!Array.isArray(save.depositedEggs)) {
+            save.depositedEggs = [];
+          }
         }
-      } catch (e) {}
-
-      function persistSave() {
-        try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {}
+      } catch (err) {
+        save = Object.assign({}, defaultSave);
       }
 
-      const getSpeedEggCost = () => save.speedLevel;
-      const getSpeedMoneyCost = () => Math.floor(80 * Math.pow(1.65, save.speedLevel - 1));
-      const getStaminaMoneyCost = () => Math.floor(120 * Math.pow(1.75, save.staminaLevel - 1));
-      const getBaseSpeed = () => 9.0 + (save.speedLevel - 1) * 1.45;
-      const getMaxStamina = () => 100 + (save.staminaLevel - 1) * 35;
-
-      // ============================================================
-      // 4. DOM REFERENCES & TOAST
-      // ============================================================
-      const canvas = document.getElementById('gameCanvas');
-      const moneyVal = document.getElementById('moneyVal');
-      const incomeVal = document.getElementById('incomeVal');
-      const eggsVal = document.getElementById('eggsVal');
-      const speedLvVal = document.getElementById('speedLvVal');
-      const mapNameVal = document.getElementById('mapNameVal');
-      const audioIcon = document.getElementById('audioIcon');
-      const muteStatusText = document.getElementById('muteStatusText');
-      const statusBanner = document.getElementById('statusBanner');
-      const interactPrompt = document.getElementById('interactPrompt');
-      const toastEl = document.getElementById('toast');
-      const staminaFill = document.getElementById('staminaFill');
-      const keyLegend = document.getElementById('keyLegend');
-      const closeLegendBtn = document.getElementById('closeLegendBtn');
-      const controlsToggleBtn = document.getElementById('controlsToggleBtn');
-
-      function applyControlsVisibility() {
-        keyLegend.classList.toggle('hidden', !!save.hideControls);
-        controlsToggleBtn.style.opacity = save.hideControls ? '0.8' : '1';
+      function persistState() {
+        try {
+          localStorage.setItem(SAVE_KEY, JSON.stringify(save));
+        } catch (err) {
+          // Ignore storage quota or restricted mode errors
+        }
       }
 
-      function toggleControlsLegend(forceState) {
-        save.hideControls = typeof forceState === 'boolean' ? forceState : !save.hideControls;
-        applyControlsVisibility();
-        persistSave();
-        showToast(save.hideControls ? 'Controls hidden (press H or ? to show)' : 'Controls shown');
+      function getCurrentMap() {
+        return MAPS.find((m) => m.id === save.selectedMap) || MAPS[0];
       }
 
-      let toastTimer = null;
-      function showToast(msg) {
-        toastEl.textContent = msg;
-        toastEl.classList.add('show');
-        clearTimeout(toastTimer);
-        toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2100);
+      function getMoveSpeed() {
+        return 8.5 + (save.speedLv - 1) * 1.35;
       }
 
-      function updateHUD() {
-        moneyVal.textContent = Math.floor(save.money).toLocaleString();
-        incomeVal.textContent = save.passiveRate.toLocaleString();
-        eggsVal.textContent = save.eggsBank;
-        speedLvVal.textContent = save.speedLevel;
-        mapNameVal.textContent = activeMapData.name;
-        audioIcon.textContent = AudioSys.muted ? '🔇' : '🔊';
-        muteStatusText.textContent = AudioSys.muted ? 'Audio is MUTED' : 'Audio is currently ON';
+      function getValueMultiplier() {
+        return 1 + (save.valueLv - 1) * 0.35;
       }
 
-      // ============================================================
-      // 5. MENUS & FULL KEYBOARD NAVIGATION
-      // ============================================================
-      let activeMenu = 'start'; // 'none' | 'start' | 'maps' | 'upgrades' | 'pause'
-      let menuIndex = 0;
-
-      function openMenu(name) {
-        activeMenu = name;
-        menuIndex = 0;
-        startOverlay.classList.toggle('hidden', name !== 'start');
-        mapsOverlay.classList.toggle('hidden', name !== 'maps');
-        upgradesOverlay.classList.toggle('hidden', name !== 'upgrades');
-        pauseOverlay.classList.toggle('hidden', name !== 'pause');
-        if (name === 'maps') renderMapsMenu();
-        if (name === 'upgrades') renderUpgradesMenu();
+      function getIncomeMultiplier() {
+        return 1 + (save.incomeLv - 1) * 0.3;
       }
 
-      function renderMapsMenu() {
-        mapList.innerHTML = '';
-        MAPS.forEach((m, idx) => {
-          const unlocked = save.unlockedMaps.includes(m.id);
-          const isCurrent = save.currentMap === m.id;
-          const item = document.createElement('div');
-          item.className = 'menu-item' + (isCurrent ? ' active' : '') + (idx === menuIndex ? ' selected' : '');
-          item.innerHTML = `
-            <div>
-              <h4>${m.name} ${isCurrent ? '✅' : ''}</h4>
-              <p>${m.desc}</p>
-            </div>
-          `;
-          item.addEventListener('click', (e) => {
-            if (e.target.tagName !== 'BUTTON' && !isCurrent) {
-              AudioSys.init();
-              menuIndex = idx;
-              selectMapAction(idx);
+      function getDashCooldownDuration() {
+        return Math.max(0.85, 2.2 - (save.dashLv - 1) * 0.25);
+      }
+
+      function getUpgradeCost(level, baseCost, growth) {
+        return Math.max(1, Math.round(baseCost * Math.pow(growth, level - 1)));
+      }
+
+      // =====================================================================
+      // 3. SAFE WEB AUDIO SOUND EFFECTS
+      // =====================================================================
+      const SoundFX = {
+        ctx: null,
+        unlock() {
+          try {
+            if (!this.ctx) {
+              const AudioCtx = window.AudioContext || window.webkitAudioContext;
+              if (AudioCtx) {
+                this.ctx = new AudioCtx();
+              }
             }
-          });
-          const btn = document.createElement('button');
-          btn.className = 'btn ' + (unlocked ? (isCurrent ? '' : 'btn-upgrade') : 'btn-maps');
-          if (isCurrent) {
-            btn.textContent = 'Current';
-            btn.disabled = true;
-          } else if (unlocked) {
-            btn.textContent = 'Travel';
-            btn.onclick = (e) => { e.stopPropagation(); AudioSys.init(); selectMapAction(idx); };
-          } else {
-            btn.textContent = `Unlock $${m.cost.toLocaleString()}`;
-            btn.disabled = save.money < m.cost;
-            btn.onclick = (e) => { e.stopPropagation(); AudioSys.init(); selectMapAction(idx); };
+            if (this.ctx && this.ctx.state === 'suspended') {
+              this.ctx.resume().catch(() => {});
+            }
+          } catch (err) {
+            // Audio unavailable
           }
-          item.appendChild(btn);
-          mapList.appendChild(item);
-        });
+        },
+        beep(freqStart, freqEnd, duration, type, volume) {
+          if (save.muted || !this.ctx) return;
+          try {
+            const now = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = type || 'sine';
+            osc.frequency.setValueAtTime(freqStart, now);
+            if (freqEnd) {
+              osc.frequency.exponentialRampToValueAtTime(Math.max(40, freqEnd), now + duration);
+            }
+            gain.gain.setValueAtTime(volume || 0.1, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + duration + 0.01);
+          } catch (err) {
+            // Ignore audio scheduling errors
+          }
+        },
+        start() { this.beep(440, 660, 0.14, 'triangle', 0.1); },
+        jump() { this.beep(260, 520, 0.13, 'sine', 0.09); },
+        dash() { this.beep(360, 180, 0.12, 'sawtooth', 0.08); },
+        steal() { this.beep(520, 880, 0.16, 'sine', 0.12); },
+        deposit() {
+          this.beep(587, 784, 0.1, 'triangle', 0.12);
+          setTimeout(() => this.beep(784, 1046, 0.16, 'triangle', 0.12), 80);
+        },
+        caught() { this.beep(210, 75, 0.28, 'sawtooth', 0.12); },
+        upgrade() { this.beep(600, 960, 0.18, 'triangle', 0.11); }
+      };
+
+      // =====================================================================
+      // 4. UI REFERENCES & TOAST / MODAL MANAGEMENT
+      // =====================================================================
+      const canvas = document.getElementById('gameCanvas');
+      const hudEggs = document.getElementById('hudEggs');
+      const hudRate = document.getElementById('hudRate');
+      const hudHeld = document.getElementById('hudHeld');
+      const hudMap = document.getElementById('hudMap');
+      const hudAudioIcon = document.getElementById('hudAudioIcon');
+      const chaseBanner = document.getElementById('chaseBanner');
+      const actionPrompt = document.getElementById('actionPrompt');
+      const toastBox = document.getElementById('toastBox');
+      const controlsLegend = document.getElementById('controlsLegend');
+      const dashFill = document.getElementById('dashFill');
+
+      const startModal = document.getElementById('startModal');
+      const upgradesModal = document.getElementById('upgradesModal');
+      const mapsModal = document.getElementById('mapsModal');
+      const pauseModal = document.getElementById('pauseModal');
+      const upgradesList = document.getElementById('upgradesList');
+      const mapsList = document.getElementById('mapsList');
+      const audioStatusLabel = document.getElementById('audioStatusLabel');
+
+      // Game screen states: 'start' | 'playing' | 'paused' | 'upgrades' | 'maps'
+      let screenMode = 'start';
+      let menuCursor = 0;
+      let toastTimeout = null;
+      let lastHudSync = 0;
+
+      function showToast(text) {
+        toastBox.textContent = text;
+        toastBox.classList.add('visible');
+        clearTimeout(toastTimeout);
+        toastTimeout = setTimeout(() => {
+          toastBox.classList.remove('visible');
+        }, 2000);
       }
 
-      function selectMapAction(idx) {
-        const m = MAPS[idx];
-        if (!m) return;
-        const unlocked = save.unlockedMaps.includes(m.id);
-        if (unlocked) {
-          if (save.currentMap !== m.id) {
-            save.currentMap = m.id;
-            persistSave();
-            buildMap(m.id);
-            showToast(`Traveled to ${m.name}!`);
-          }
-          openMenu('none');
-        } else if (save.money >= m.cost) {
-          save.money -= m.cost;
-          save.unlockedMaps.push(m.id);
-          save.currentMap = m.id;
-          AudioSys.play('upgrade');
-          persistSave();
-          buildMap(m.id);
-          updateHUD();
-          showToast(`Unlocked ${m.name}!`);
-          openMenu('none');
-        } else {
-          showToast(`Need $${m.cost.toLocaleString()} to unlock ${m.name}`);
+      function applyLegendVisibility(announce) {
+        controlsLegend.classList.toggle('hidden', !!save.hideLegend);
+        if (announce) {
+          persistState();
+          showToast(save.hideLegend ? 'Controls hidden (press H or ? to show)' : 'Controls shown');
         }
       }
 
-      function getUpgradeItems() {
+      function syncHud(force) {
+        const now = performance.now();
+        if (!force && now - lastHudSync < 100) return;
+        lastHudSync = now;
+
+        hudEggs.textContent = Math.floor(save.eggs).toLocaleString();
+        const effectiveRate = save.passiveRate * getIncomeMultiplier();
+        hudRate.textContent = effectiveRate.toFixed(1);
+        hudHeld.textContent = heldEgg ? heldEgg.name.replace(' Egg', '') : 'None';
+        hudMap.textContent = getCurrentMap().name;
+        hudAudioIcon.textContent = save.muted ? '🔇' : '🔊';
+        audioStatusLabel.textContent = save.muted ? 'Sound is currently MUTED' : 'Sound is currently ON';
+
+        const cdMax = getDashCooldownDuration();
+        const readyRatio = Math.max(0, Math.min(1, 1 - dashCooldown / cdMax));
+        dashFill.style.width = `${Math.round(readyRatio * 100)}%`;
+      }
+
+      function setScreenMode(nextMode) {
+        screenMode = nextMode;
+        menuCursor = 0;
+        startModal.classList.toggle('hidden', nextMode !== 'start');
+        upgradesModal.classList.toggle('hidden', nextMode !== 'upgrades');
+        mapsModal.classList.toggle('hidden', nextMode !== 'maps');
+        pauseModal.classList.toggle('hidden', nextMode !== 'paused');
+
+        if (nextMode === 'upgrades') renderUpgradesModal();
+        if (nextMode === 'maps') renderMapsModal();
+        syncHud(true);
+      }
+
+      function beginOrResumePlay() {
+        SoundFX.unlock();
+        if (screenMode === 'start') {
+          SoundFX.start();
+          showToast('Run to the nest, grab an egg, and sprint back to the Barn!');
+        }
+        setScreenMode('playing');
+      }
+
+      // =====================================================================
+      // 5. UPGRADES & MAPS LOGIC (MOUSE + KEYBOARD)
+      // =====================================================================
+      function buildUpgradesData() {
+        const speedCost = getUpgradeCost(save.speedLv, 10, 1.55);
+        const valueCost = getUpgradeCost(save.valueLv, 15, 1.65);
+        const incomeCost = getUpgradeCost(save.incomeLv, 20, 1.7);
+        const dashCost = getUpgradeCost(save.dashLv, 12, 1.6);
+
         return [
           {
-            title: `Speed Up (with Eggs) → Lv.${save.speedLevel + 1}`,
-            desc: `Increases base move speed. You have ${save.eggsBank} eggs.`,
-            btnText: `${getSpeedEggCost()} Eggs`,
-            canBuy: save.eggsBank >= getSpeedEggCost(),
-            buy() {
-              save.eggsBank -= getSpeedEggCost();
-              save.speedLevel += 1;
-              AudioSys.play('upgrade');
-              showToast(`Speed upgraded to Lv.${save.speedLevel}!`);
+            title: `Speed Boost (Lv.${save.speedLv} → ${save.speedLv + 1})`,
+            desc: `Move faster (${getMoveSpeed().toFixed(1)} speed) to outrun the guardian.`,
+            cost: speedCost,
+            apply() {
+              save.speedLv += 1;
+              showToast(`Speed Boost upgraded to Lv.${save.speedLv}!`);
             }
           },
           {
-            title: `Speed Up (with Cash) → Lv.${save.speedLevel + 1}`,
-            desc: `Alternative cash upgrade for speed.`,
-            btnText: `$${getSpeedMoneyCost().toLocaleString()}`,
-            canBuy: save.money >= getSpeedMoneyCost(),
-            buy() {
-              save.money -= getSpeedMoneyCost();
-              save.speedLevel += 1;
-              AudioSys.play('upgrade');
-              showToast(`Speed upgraded to Lv.${save.speedLevel}!`);
+            title: `Egg Value Multiplier (Lv.${save.valueLv} → ${save.valueLv + 1})`,
+            desc: `Earn more eggs when placing stolen eggs in the Barn (${getValueMultiplier().toFixed(1)}x).`,
+            cost: valueCost,
+            apply() {
+              save.valueLv += 1;
+              showToast(`Egg Value upgraded to Lv.${save.valueLv}!`);
             }
           },
           {
-            title: `Sprint Stamina → Lv.${save.staminaLevel + 1}`,
-            desc: `Longer Shift-sprint burst to escape the chicken.`,
-            btnText: `$${getStaminaMoneyCost().toLocaleString()}`,
-            canBuy: save.money >= getStaminaMoneyCost(),
-            buy() {
-              save.money -= getStaminaMoneyCost();
-              save.staminaLevel += 1;
-              stamina = getMaxStamina();
-              AudioSys.play('upgrade');
-              showToast(`Stamina upgraded to Lv.${save.staminaLevel}!`);
+            title: `Base Income Rate (Lv.${save.incomeLv} → ${save.incomeLv + 1})`,
+            desc: `Boosts passive eggs/sec from all placed eggs (${getIncomeMultiplier().toFixed(1)}x).`,
+            cost: incomeCost,
+            apply() {
+              save.incomeLv += 1;
+              showToast(`Base Income Rate upgraded to Lv.${save.incomeLv}!`);
+            }
+          },
+          {
+            title: `Dash Cooldown (Lv.${save.dashLv} → ${save.dashLv + 1})`,
+            desc: `Recover Shift-Dash quicker (${getDashCooldownDuration().toFixed(2)}s cooldown).`,
+            cost: dashCost,
+            apply() {
+              save.dashLv += 1;
+              showToast(`Dash Cooldown upgraded to Lv.${save.dashLv}!`);
             }
           }
         ];
       }
 
-      function renderUpgradesMenu() {
-        const speedReadout = document.getElementById('upgradeSpeedReadout');
-        if (speedReadout) speedReadout.textContent = getBaseSpeed().toFixed(1);
-        const items = getUpgradeItems();
-        upgradeList.innerHTML = '';
-        items.forEach((u, idx) => {
-          const el = document.createElement('div');
-          el.className = 'menu-item' + (idx === menuIndex ? ' selected' : '');
-          el.innerHTML = `<div><h4>${u.title}</h4><p>${u.desc}</p></div>`;
-          el.addEventListener('click', (e) => {
-            if (e.target.tagName !== 'BUTTON') {
-              AudioSys.init();
-              menuIndex = idx;
-              selectUpgradeAction(idx);
-            }
-          });
-          const btn = document.createElement('button');
-          btn.className = 'btn btn-upgrade';
-          btn.textContent = u.btnText;
-          btn.disabled = !u.canBuy;
-          btn.onclick = (e) => { e.stopPropagation(); AudioSys.init(); selectUpgradeAction(idx); };
-          el.appendChild(btn);
-          upgradeList.appendChild(el);
-        });
-      }
-
-      function selectUpgradeAction(idx) {
-        const items = getUpgradeItems();
-        const u = items[idx];
-        if (!u) return;
-        if (u.canBuy) {
-          u.buy();
-          persistSave();
-          updateHUD();
-          renderUpgradesMenu();
+      function purchaseUpgradeAt(index) {
+        const list = buildUpgradesData();
+        const item = list[index];
+        if (!item) return;
+        if (save.eggs >= item.cost) {
+          save.eggs -= item.cost;
+          item.apply();
+          SoundFX.upgrade();
+          persistState();
+          renderUpgradesModal();
+          syncHud(true);
         } else {
-          showToast('Not enough eggs or cash!');
+          showToast(`Need ${item.cost} eggs for this upgrade!`);
         }
       }
 
-      // Wire clickable buttons too (optional convenience)
-      document.getElementById('playBtn').onclick = () => { AudioSys.init(); openMenu('none'); };
-      document.getElementById('upgradeBtn').onclick = () => { AudioSys.init(); openMenu(activeMenu === 'upgrades' ? 'none' : 'upgrades'); };
-      document.getElementById('mapsBtn').onclick = () => { AudioSys.init(); openMenu(activeMenu === 'maps' ? 'none' : 'maps'); };
-      document.getElementById('pauseMuteBtn').onclick = () => { AudioSys.init(); openMenu(activeMenu === 'pause' ? 'none' : 'pause'); };
-      controlsToggleBtn.onclick = () => { AudioSys.init(); toggleControlsLegend(); };
-      closeLegendBtn.onclick = () => { AudioSys.init(); toggleControlsLegend(true); };
-      document.getElementById('closeMapsBtn').onclick = () => openMenu('none');
-      document.getElementById('closeMapsX').onclick = () => openMenu('none');
-      document.getElementById('closeUpgradesBtn').onclick = () => openMenu('none');
-      document.getElementById('closeUpgradesX').onclick = () => openMenu('none');
-      document.getElementById('closePauseX').onclick = () => openMenu('none');
-      document.getElementById('resumeBtn').onclick = () => openMenu('none');
-      document.getElementById('toggleMuteBtn').onclick = () => {
-        AudioSys.muted = !AudioSys.muted;
-        updateHUD();
+      function renderUpgradesModal() {
+        const list = buildUpgradesData();
+        upgradesList.innerHTML = '';
+        list.forEach((u, idx) => {
+          const canAfford = save.eggs >= u.cost;
+          const card = document.createElement('div');
+          card.className = 'option-card' + (idx === menuCursor ? ' selected' : '');
+          card.innerHTML = `
+            <div>
+              <h4>${u.title}</h4>
+              <p>${u.desc}</p>
+            </div>
+          `;
+          const buyBtn = document.createElement('button');
+          buyBtn.type = 'button';
+          buyBtn.className = 'btn btn-upgrades';
+          buyBtn.textContent = `🥚 ${u.cost}`;
+          buyBtn.disabled = !canAfford;
+          buyBtn.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            SoundFX.unlock();
+            menuCursor = idx;
+            purchaseUpgradeAt(idx);
+          });
+          card.addEventListener('click', () => {
+            SoundFX.unlock();
+            menuCursor = idx;
+            purchaseUpgradeAt(idx);
+          });
+          card.appendChild(buyBtn);
+          upgradesList.appendChild(card);
+        });
+      }
+
+      function selectOrUnlockMapAt(index) {
+        const mapObj = MAPS[index];
+        if (!mapObj) return;
+        const unlocked = save.unlockedMaps.includes(mapObj.id);
+        const isCurrent = save.selectedMap === mapObj.id;
+
+        if (isCurrent) {
+          setScreenMode('playing');
+          return;
+        }
+
+        if (unlocked) {
+          save.selectedMap = mapObj.id;
+          SoundFX.upgrade();
+          persistState();
+          loadArenaMap(mapObj.id);
+          showToast(`Traveled to ${mapObj.name}!`);
+          setScreenMode('playing');
+        } else if (save.eggs >= mapObj.unlockCost) {
+          save.eggs -= mapObj.unlockCost;
+          save.unlockedMaps.push(mapObj.id);
+          save.selectedMap = mapObj.id;
+          SoundFX.upgrade();
+          persistState();
+          loadArenaMap(mapObj.id);
+          showToast(`Unlocked ${mapObj.name}!`);
+          setScreenMode('playing');
+        } else {
+          showToast(`Need ${mapObj.unlockCost} eggs to unlock ${mapObj.name}!`);
+        }
+      }
+
+      function renderMapsModal() {
+        mapsList.innerHTML = '';
+        MAPS.forEach((m, idx) => {
+          const unlocked = save.unlockedMaps.includes(m.id);
+          const isCurrent = save.selectedMap === m.id;
+          const canUnlock = !unlocked && save.eggs >= m.unlockCost;
+
+          const card = document.createElement('div');
+          card.className =
+            'option-card' +
+            (isCurrent ? ' active-map' : '') +
+            (idx === menuCursor ? ' selected' : '');
+          card.innerHTML = `
+            <div>
+              <h4>${m.name} ${isCurrent ? '✅' : ''}</h4>
+              <p>${m.desc}</p>
+            </div>
+          `;
+
+          const actionBtn = document.createElement('button');
+          actionBtn.type = 'button';
+          actionBtn.className = 'btn ' + (unlocked ? 'btn-upgrades' : 'btn-maps');
+          if (isCurrent) {
+            actionBtn.textContent = 'Playing';
+            actionBtn.disabled = true;
+          } else if (unlocked) {
+            actionBtn.textContent = 'Travel';
+          } else {
+            actionBtn.textContent = `🥚 ${m.unlockCost}`;
+            actionBtn.disabled = !canUnlock;
+          }
+
+          actionBtn.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            SoundFX.unlock();
+            menuCursor = idx;
+            selectOrUnlockMapAt(idx);
+          });
+
+          card.addEventListener('click', () => {
+            SoundFX.unlock();
+            menuCursor = idx;
+            selectOrUnlockMapAt(idx);
+          });
+
+          card.appendChild(actionBtn);
+          mapsList.appendChild(card);
+        });
+      }
+
+      // Wire all buttons & backdrops for mouse/touch reliability
+      document.getElementById('startGameBtn').addEventListener('click', beginOrResumePlay);
+      document.getElementById('resumeGameBtn').addEventListener('click', beginOrResumePlay);
+      document.getElementById('openUpgradesBtn').addEventListener('click', () => {
+        SoundFX.unlock();
+        setScreenMode(screenMode === 'upgrades' ? 'playing' : 'upgrades');
+      });
+      document.getElementById('openMapsBtn').addEventListener('click', () => {
+        SoundFX.unlock();
+        setScreenMode(screenMode === 'maps' ? 'playing' : 'maps');
+      });
+      document.getElementById('pauseBtn').addEventListener('click', () => {
+        SoundFX.unlock();
+        setScreenMode(screenMode === 'paused' ? 'playing' : 'paused');
+      });
+      document.getElementById('toggleControlsBtn').addEventListener('click', () => {
+        SoundFX.unlock();
+        save.hideLegend = !save.hideLegend;
+        applyLegendVisibility(true);
+      });
+      document.getElementById('closeLegendBtn').addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        SoundFX.unlock();
+        save.hideLegend = true;
+        applyLegendVisibility(true);
+      });
+
+      document.getElementById('closeUpgradesX').addEventListener('click', () => setScreenMode('playing'));
+      document.getElementById('closeUpgradesBtn').addEventListener('click', () => setScreenMode('playing'));
+      document.getElementById('closeMapsX').addEventListener('click', () => setScreenMode('playing'));
+      document.getElementById('closeMapsBtn').addEventListener('click', () => setScreenMode('playing'));
+      document.getElementById('closePauseX').addEventListener('click', () => setScreenMode('playing'));
+
+      function toggleMuteSetting() {
+        SoundFX.unlock();
+        save.muted = !save.muted;
+        persistState();
+        syncHud(true);
+        showToast(save.muted ? 'Sound muted' : 'Sound enabled');
+      }
+
+      document.getElementById('toggleAudioBtn').addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        toggleMuteSetting();
+      });
+      document.getElementById('audioToggleCard').addEventListener('click', toggleMuteSetting);
+
+      [upgradesModal, mapsModal, pauseModal].forEach((backdrop) => {
+        backdrop.addEventListener('click', (ev) => {
+          if (ev.target === backdrop) {
+            setScreenMode('playing');
+          }
+        });
+      });
+
+      // =====================================================================
+      // 6. GAME WORLD STATE (PLAYER, GUARDIAN, EGGS, JUMP & DASH)
+      // =====================================================================
+      const player = {
+        x: 0,
+        y: 0,
+        z: 18,
+        vy: 0,
+        yaw: 0,
+        invuln: 0,
+        dashTimer: 0,
+        dashDirX: 0,
+        dashDirZ: -1
       };
 
-      // Allow clicking outside modal card to close
-      [mapsOverlay, upgradesOverlay, pauseOverlay].forEach((ov) => {
-        ov.addEventListener('click', (e) => {
-          if (e.target === ov) openMenu('none');
-        });
-      });
-        return new THREE.Mesh(geo, mat);
-      }
+      const guardian = {
+        x: 0,
+        z: -6,
+        yaw: 0,
+        patrolAngle: 0,
+        chasing: false
+      };
 
-      // Player Character (low-poly box rig)
-      const playerGroup = new THREE.Group();
-      const pBody = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.35, 0.75), new THREE.MeshLambertMaterial({ color: 0x38bdf8 }));
-      pBody.position.y = 1.25;
-      const pHead = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.95, 0.95), new THREE.MeshLambertMaterial({ color: 0xfde68a }));
-      pHead.position.y = 2.4;
-      const pBand = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.2, 1.0), new THREE.MeshBasicMaterial({ color: 0xf43f5e }));
-      pBand.position.y = 2.65;
-      const legGeo = new THREE.BoxGeometry(0.38, 0.75, 0.38);
-      const legMat = new THREE.MeshLambertMaterial({ color: 0x1e293b });
-      const legL = new THREE.Mesh(legGeo, legMat); legL.position.set(-0.28, 0.38, 0);
-      const legR = new THREE.Mesh(legGeo, legMat); legR.position.set(0.28, 0.38, 0);
-      const carrySlot = new THREE.Group(); carrySlot.position.set(0, 3.65, 0);
-      playerGroup.add(pBody, pHead, pBand, legL, legR, carrySlot);
-      scene.add(playerGroup);
+      let heldEgg = null;
+      let spawnEggs = [];
+      let dashCooldown = 0;
+      let camYaw = 0;
+      let elapsedTime = 0;
+      const pressedKeys = Object.create(null);
 
-      // Giant Chicken Guardian (low-poly)
-      const chickenGroup = new THREE.Group();
-      const chickBodyMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
-      const chickBody = new THREE.Mesh(new THREE.SphereGeometry(2.1, 10, 8), chickBodyMat);
-      chickBody.scale.set(0.95, 0.92, 1.2); chickBody.position.y = 2.4;
-      const chickHead = new THREE.Mesh(new THREE.SphereGeometry(1.2, 10, 8), chickBodyMat);
-      chickHead.position.set(0, 4.1, 1.7);
-      const comb = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.85, 1.0), new THREE.MeshBasicMaterial({ color: 0xe11d48 }));
-      comb.position.set(0, 5.2, 1.65);
-      const beak = new THREE.Mesh(new THREE.ConeGeometry(0.55, 1.25, 5), new THREE.MeshBasicMaterial({ color: 0xf59e0b }));
-      beak.rotation.x = Math.PI / 2; beak.position.set(0, 3.9, 3.05);
-      const eyeMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
-      const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.24, 0.24), eyeMat); eyeL.position.set(-0.55, 4.35, 2.7);
-      const eyeR = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.24, 0.24), eyeMat); eyeR.position.set(0.55, 4.35, 2.7);
-      const wingGeo = new THREE.BoxGeometry(0.4, 1.5, 2.1);
-      const wingL = new THREE.Mesh(wingGeo, chickBodyMat); wingL.position.set(-2.1, 2.6, 0);
-      const wingR = new THREE.Mesh(wingGeo, chickBodyMat); wingR.position.set(2.1, 2.6, 0);
-      const angerIcon = new THREE.Mesh(new THREE.OctahedronGeometry(0.65, 0), new THREE.MeshBasicMaterial({ color: 0xf43f5e }));
-      angerIcon.position.set(0, 6.6, 1.6); angerIcon.visible = false;
-      chickenGroup.add(chickBody, chickHead, comb, beak, eyeL, eyeR, wingL, wingR, angerIcon);
-      scene.add(chickenGroup);
-
-      // ============================================================
-      // 7. MAP BUILDER & EGG PEDESTALS
-      // ============================================================
-      let activeMapData = MAPS[0];
-      let nestEggs = [];
-
-      function clearGroup(g) { while (g.children.length) g.remove(g.children[0]); }
-
-      function pickEggForMap(map) {
-        const total = map.weights.reduce((a, b) => a + b, 0);
-        let r = Math.random() * total;
-        for (let i = 0; i < map.weights.length; i++) {
-          if (r < map.weights[i]) return EGG_TYPES[i];
-          r -= map.weights[i];
+      function rollRarityForMap(mapObj) {
+        const sum = mapObj.weights.reduce((acc, v) => acc + v, 0);
+        let roll = Math.random() * sum;
+        for (let i = 0; i < EGG_RARITIES.length; i++) {
+          if (roll < mapObj.weights[i]) return EGG_RARITIES[i];
+          roll -= mapObj.weights[i];
         }
-        return EGG_TYPES[0];
+        return EGG_RARITIES[0];
       }
 
-      function rebuildPedestalEggs() {
-        clearGroup(pedestalEggsGroup);
-        save.pedestalEggs.slice(-12).forEach((id, idx) => {
-          const type = EGG_TYPES.find(e => e.id === id) || EGG_TYPES[0];
-          const x = -7.5 + (idx % 6) * 3.0;
-          const z = 19.5 + Math.floor(idx / 6) * 2.5;
-          const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.8, 0.5, 8), new THREE.MeshLambertMaterial({ color: 0x78350f }));
-          ped.position.set(x, 0.25, z);
-          const egg = createEggMesh(type, 0.85);
-          egg.position.set(x, 1.15, z);
-          pedestalEggsGroup.add(ped, egg);
-        });
-      }
-
-      function spawnNestEggs() {
-        clearGroup(nestEggsGroup);
-        nestEggs = [];
+      function populateNestEggs() {
+        spawnEggs = [];
         for (let i = 0; i < 6; i++) {
-          const ang = (i / 6) * Math.PI * 2;
-          const type = pickEggForMap(activeMapData);
-          const mesh = createEggMesh(type, 1.15);
-          mesh.position.set(NEST_POS.x + Math.cos(ang) * 3.4, 1.1, NEST_POS.z + Math.sin(ang) * 3.4);
-          nestEggsGroup.add(mesh);
-          nestEggs.push({ mesh, type });
+          const angle = (i / 6) * Math.PI * 2;
+          const rarity = rollRarityForMap(getCurrentMap());
+          spawnEggs.push({
+            id: `egg_${Date.now()}_${i}_${Math.random().toString(36).slice(2, 6)}`,
+            x: NEST_POS.x + Math.cos(angle) * 3.2,
+            z: NEST_POS.z + Math.sin(angle) * 3.2,
+            rarity
+          });
+        }
+        rebuildThreeNestEggs();
+      }
+
+      function triggerJump() {
+        if (player.y <= 0.01) {
+          player.vy = 9.5;
+          SoundFX.jump();
         }
       }
 
-      function buildMap(mapId) {
-        activeMapData = MAPS.find(m => m.id === mapId) || MAPS[0];
-        clearGroup(mapGroup);
-        scene.background = new THREE.Color(activeMapData.sky);
-        scene.fog = new THREE.Fog(activeMapData.fog, 32, 95);
-        chickBodyMat.color.setHex(activeMapData.chickenColor);
-
-        const ground = new THREE.Mesh(new THREE.PlaneGeometry(130, 130), new THREE.MeshLambertMaterial({ color: activeMapData.ground }));
-        ground.rotation.x = -Math.PI / 2;
-        mapGroup.add(ground);
-
-        const safeFloor = new THREE.Mesh(new THREE.PlaneGeometry(52, 16), new THREE.MeshLambertMaterial({ color: activeMapData.groundAlt }));
-        safeFloor.rotation.x = -Math.PI / 2;
-        safeFloor.position.set(0, 0.04, 22);
-        mapGroup.add(safeFloor);
-
-        // Barn Fence & Gate
-        const fenceMat = new THREE.MeshLambertMaterial({ color: 0x92400e });
-        const railL = new THREE.Mesh(new THREE.BoxGeometry(19, 1.1, 0.4), fenceMat); railL.position.set(-14.5, 0.8, SAFE_Z);
-        const railR = new THREE.Mesh(new THREE.BoxGeometry(19, 1.1, 0.4), fenceMat); railR.position.set(14.5, 0.8, SAFE_Z);
-        mapGroup.add(railL, railR);
-
-        // Red Barn
-        const barn = new THREE.Mesh(new THREE.BoxGeometry(14, 7, 6), new THREE.MeshLambertMaterial({ color: 0xb91c1c }));
-        barn.position.set(0, 3.5, 29);
-        const roof = new THREE.Mesh(new THREE.ConeGeometry(10.5, 4.2, 4), new THREE.MeshLambertMaterial({ color: 0x451a03 }));
-        roof.rotation.y = Math.PI / 4; roof.position.set(0, 9.0, 29);
-        mapGroup.add(barn, roof);
-
-        // Nest Ring
-        const nestRing = new THREE.Mesh(new THREE.TorusGeometry(4.2, 0.85, 6, 14), new THREE.MeshLambertMaterial({ color: 0xb45309 }));
-        nestRing.rotation.x = Math.PI / 2; nestRing.position.set(NEST_POS.x, 0.5, NEST_POS.z);
-        mapGroup.add(nestRing);
-
-        // Lightweight Props
-        for (let i = 0; i < 14; i++) {
-          const side = i % 2 === 0 ? -1 : 1;
-          const px = side * (14 + Math.random() * 14);
-          const pz = -26 + Math.random() * 38;
-          if (activeMapData.id === 'farm') {
-            const bale = new THREE.Mesh(new THREE.BoxGeometry(2.0, 1.6, 1.6), new THREE.MeshLambertMaterial({ color: 0xeab308 }));
-            bale.position.set(px, 0.8, pz);
-            mapGroup.add(bale);
-          } else if (activeMapData.id === 'forest') {
-            const tree = new THREE.Mesh(new THREE.ConeGeometry(2.2, 6, 6), new THREE.MeshLambertMaterial({ color: 0x15803d }));
-            tree.position.set(px, 3, pz);
-            mapGroup.add(tree);
-          } else if (activeMapData.id === 'desert') {
-            const cactus = new THREE.Mesh(new THREE.BoxGeometry(1.0, 4.2, 1.0), new THREE.MeshLambertMaterial({ color: 0x15803d }));
-            cactus.position.set(px, 2.1, pz);
-            mapGroup.add(cactus);
-          } else if (activeMapData.id === 'lava') {
-            const pool = new THREE.Mesh(new THREE.CircleGeometry(2.2, 8), new THREE.MeshBasicMaterial({ color: 0xf97316 }));
-            pool.rotation.x = -Math.PI / 2; pool.position.set(px, 0.06, pz);
-            mapGroup.add(pool);
-          }
+      function triggerDash(dirX, dirZ) {
+        if (dashCooldown > 0 || player.dashTimer > 0) return;
+        let dx = dirX;
+        let dz = dirZ;
+        if (Math.hypot(dx, dz) < 0.01) {
+          dx = Math.sin(player.yaw);
+          dz = Math.cos(player.yaw);
+        } else {
+          const len = Math.hypot(dx, dz);
+          dx /= len;
+          dz /= len;
         }
-
-        playerGroup.position.set(0, 0, 18);
-        carriedEgg = null;
-        clearGroup(carrySlot);
-        chickenChasing = false;
-        chickenGroup.position.set(0, 0, NEST_POS.z + 4.5);
-        spawnNestEggs();
-        rebuildPedestalEggs();
-        updateHUD();
+        player.dashDirX = dx;
+        player.dashDirZ = dz;
+        player.dashTimer = 0.18;
+        dashCooldown = getDashCooldownDuration();
+        SoundFX.dash();
       }
 
-      // ============================================================
-      // 8. FULL KEYBOARD INPUT & INTERACTION
-      // ============================================================
-      const keys = {};
-      let carriedEgg = null;
-      let chickenChasing = false;
-      let chickenPatrolAngle = 0;
-      let camAngle = 0; // Rotated with Q / E keys
-      let stamina = getMaxStamina();
-      let invulnTimer = 0;
-      let elapsed = 0;
+      function depositHeldEgg() {
+        if (!heldEgg) return;
+        const valMult = getValueMultiplier();
+        const gainedEggs = Math.max(1, Math.round(heldEgg.valueMult * valMult));
+        save.eggs += gainedEggs;
+        save.passiveRate += heldEgg.baseRate;
+        save.depositedEggs.push(heldEgg.id);
+        if (save.depositedEggs.length > 10) {
+          save.depositedEggs.shift();
+        }
 
-      function tryInteract() {
-        if (activeMenu !== 'none') return;
-        // Drop off egg at barn if carrying
-        if (carriedEgg && playerGroup.position.z >= SAFE_Z - 1.2) {
-          depositEgg();
+        SoundFX.deposit();
+        showToast(`Placed ${heldEgg.name}! +${gainedEggs} Eggs & +${heldEgg.baseRate.toFixed(1)}/s`);
+        heldEgg = null;
+        guardian.chasing = false;
+        updateThreeHeldEgg();
+        rebuildThreeDepositedEggs();
+
+        if (spawnEggs.length < 3) {
+          populateNestEggs();
+        }
+        persistState();
+        syncHud(true);
+      }
+
+      function interactWithWorld() {
+        if (screenMode !== 'playing') return;
+
+        // Place held egg when inside Barn Base
+        if (heldEgg && player.z >= BARN_SAFE_Z - 1.5) {
+          depositHeldEgg();
           return;
         }
-        // Pick up closest egg if within reach
-        if (!carriedEgg && invulnTimer <= 0) {
+
+        // Grab closest egg near the player
+        if (!heldEgg && player.invuln <= 0) {
           let bestIdx = -1;
           let bestDist = 3.8;
-          nestEggs.forEach((item, i) => {
-            const d = Math.hypot(playerGroup.position.x - item.mesh.position.x, playerGroup.position.z - item.mesh.position.z);
-            if (d < bestDist) { bestDist = d; bestIdx = i; }
-          });
+          for (let i = 0; i < spawnEggs.length; i++) {
+            const e = spawnEggs[i];
+            const dist = Math.hypot(player.x - e.x, player.z - e.z);
+            if (dist < bestDist) {
+              bestDist = dist;
+              bestIdx = i;
+            }
+          }
           if (bestIdx !== -1) {
-            const item = nestEggs[bestIdx];
-            carriedEgg = item.type;
-            nestEggsGroup.remove(item.mesh);
-            nestEggs.splice(bestIdx, 1);
-            clearGroup(carrySlot);
-            carrySlot.add(createEggMesh(carriedEgg, 1.0));
-            chickenChasing = true;
-            AudioSys.play('pickup');
-            AudioSys.play('cluck');
-            showToast(`Stole ${carriedEgg.name}! Sprint back to the Barn!`);
+            const grabbed = spawnEggs.splice(bestIdx, 1)[0];
+            heldEgg = grabbed.rarity;
+            guardian.chasing = true;
+            updateThreeHeldEgg();
+            rebuildThreeNestEggs();
+            SoundFX.steal();
+            showToast(`Stole ${heldEgg.name}! Sprint to the Barn Base!`);
+            syncHud(true);
           }
         }
       }
 
-      function depositEgg() {
-        save.eggsBank += 1;
-        save.passiveRate += carriedEgg.rate;
-        save.pedestalEggs.push(carriedEgg.id);
-        if (save.pedestalEggs.length > 12) save.pedestalEggs.shift();
-        AudioSys.play('deposit');
-        showToast(`Placed ${carriedEgg.name}! +$${carriedEgg.rate}/s & +1 Egg`);
-        carriedEgg = null;
-        clearGroup(carrySlot);
-        chickenChasing = false;
-        rebuildPedestalEggs();
-        if (nestEggs.length < 3) spawnNestEggs();
-        persistSave();
-        updateHUD();
+      // =====================================================================
+      // 7. THREE.JS 3D ENGINE + 2D CANVAS FALLBACK
+      // =====================================================================
+      const useThree = typeof THREE !== 'undefined' && (() => {
+        try {
+          const testGl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
+          return Boolean(testGl);
+        } catch (err) {
+          return false;
+        }
+      })();
+
+      let scene = null;
+      let camera = null;
+      let renderer = null;
+      let worldGroup = null;
+      let nestEggsGroup = null;
+      let barnEggsGroup = null;
+      let playerMeshGroup = null;
+      let heldEggMesh = null;
+      let guardianMeshGroup = null;
+      let guardianAlertMesh = null;
+      let ctx2d = null;
+
+      function createEgg3D(rarity, scale) {
+        const geo = new THREE.SphereGeometry(0.55 * scale, 10, 8);
+        geo.scale(0.88, 1.24, 0.88);
+        const mat = new THREE.MeshLambertMaterial({ color: rarity.threeHex });
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.position.y = 0.65 * scale;
+        return mesh;
       }
 
-      window.addEventListener('keydown', (e) => {
-        const k = e.key.toLowerCase();
-        if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' ', 'tab'].includes(k)) {
-          e.preventDefault();
+      function updateThreeHeldEgg() {
+        if (!heldEggMesh) return;
+        while (heldEggMesh.children.length > 0) {
+          heldEggMesh.remove(heldEggMesh.children[0]);
         }
-        AudioSys.init();
+        if (heldEgg) {
+          heldEggMesh.add(createEgg3D(heldEgg, 0.95));
+        }
+      }
 
-        // Start screen
-        if (activeMenu === 'start') {
-          if (k === 'enter' || k === ' ') openMenu('none');
+      function rebuildThreeNestEggs() {
+        if (!nestEggsGroup) return;
+        while (nestEggsGroup.children.length > 0) {
+          nestEggsGroup.remove(nestEggsGroup.children[0]);
+        }
+        spawnEggs.forEach((item) => {
+          const mesh = createEgg3D(item.rarity, 1.05);
+          mesh.position.set(item.x, 0.85, item.z);
+          nestEggsGroup.add(mesh);
+        });
+      }
+
+      function rebuildThreeDepositedEggs() {
+        if (!barnEggsGroup) return;
+        while (barnEggsGroup.children.length > 0) {
+          barnEggsGroup.remove(barnEggsGroup.children[0]);
+        }
+        save.depositedEggs.forEach((id, i) => {
+          const rarity = EGG_RARITIES.find((r) => r.id === id) || EGG_RARITIES[0];
+          const mesh = createEgg3D(rarity, 0.78);
+          const col = (i % 5) - 2;
+          const row = Math.floor(i / 5);
+          mesh.position.set(col * 1.6, 0.6, 15.5 + row * 1.8);
+          barnEggsGroup.add(mesh);
+        });
+      }
+
+      function loadArenaMap(mapId) {
+        const mapObj = MAPS.find((m) => m.id === mapId) || MAPS[0];
+
+        if (useThree && scene && worldGroup) {
+          scene.background = new THREE.Color(mapObj.skyHex);
+          scene.fog = new THREE.Fog(mapObj.skyHex, 34, 85);
+
+          while (worldGroup.children.length > 0) {
+            worldGroup.remove(worldGroup.children[0]);
+          }
+
+          // Ground plane
+          const groundMesh = new THREE.Mesh(
+            new THREE.PlaneGeometry(70, 70),
+            new THREE.MeshLambertMaterial({ color: mapObj.groundHex })
+          );
+          groundMesh.rotation.x = -Math.PI / 2;
+          worldGroup.add(groundMesh);
+
+          // Barn Base safe pad
+          const barnPad = new THREE.Mesh(
+            new THREE.PlaneGeometry(24, 10),
+            new THREE.MeshLambertMaterial({ color: mapObj.barnZoneHex })
+          );
+          barnPad.rotation.x = -Math.PI / 2;
+          barnPad.position.set(0, 0.04, 18.5);
+          worldGroup.add(barnPad);
+
+          // Red Barn building
+          const barnWall = new THREE.Mesh(
+            new THREE.BoxGeometry(12, 6, 5),
+            new THREE.MeshLambertMaterial({ color: 0xb91c1c })
+          );
+          barnWall.position.set(0, 3, 24.5);
+          const barnRoof = new THREE.Mesh(
+            new THREE.ConeGeometry(9.2, 3.6, 4),
+            new THREE.MeshLambertMaterial({ color: 0x451a03 })
+          );
+          barnRoof.rotation.y = Math.PI / 4;
+          barnRoof.position.set(0, 7.8, 24.5);
+          worldGroup.add(barnWall, barnRoof);
+
+          // Nest ring
+          const nestRing = new THREE.Mesh(
+            new THREE.TorusGeometry(3.8, 0.5, 6, 14),
+            new THREE.MeshLambertMaterial({ color: 0x92400e })
+          );
+          nestRing.rotation.x = Math.PI / 2;
+          nestRing.position.set(NEST_POS.x, 0.25, NEST_POS.z);
+          worldGroup.add(nestRing);
+
+          // Guardian tint
+          if (guardianMeshGroup && guardianMeshGroup.userData.bodyMat) {
+            guardianMeshGroup.userData.bodyMat.color.set(mapObj.guardianHex);
+          }
+        }
+
+        player.x = 0;
+        player.y = 0;
+        player.z = 18;
+        player.vy = 0;
+        heldEgg = null;
+        guardian.chasing = false;
+        guardian.x = NEST_POS.x;
+        guardian.z = NEST_POS.z + 4;
+
+        populateNestEggs();
+        updateThreeHeldEgg();
+        rebuildThreeDepositedEggs();
+        syncHud(true);
+      }
+
+      if (useThree) {
+        scene = new THREE.Scene();
+        camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.1, 160);
+        renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'low-power' });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+        renderer.setSize(window.innerWidth, window.innerHeight);
+
+        const hemiLight = new THREE.HemisphereLight(0xffffff, 0x334155, 0.95);
+        scene.add(hemiLight);
+        const dirLight = new THREE.DirectionalLight(0xffffff, 0.65);
+        dirLight.position.set(14, 24, 12);
+        scene.add(dirLight);
+
+        worldGroup = new THREE.Group();
+        nestEggsGroup = new THREE.Group();
+        barnEggsGroup = new THREE.Group();
+        scene.add(worldGroup, nestEggsGroup, barnEggsGroup);
+
+        // Player 3D rig
+        playerMeshGroup = new THREE.Group();
+        const pTorso = new THREE.Mesh(
+          new THREE.BoxGeometry(1.05, 1.3, 0.7),
+          new THREE.MeshLambertMaterial({ color: 0x38bdf8 })
+        );
+        pTorso.position.y = 1.15;
+        const pHead = new THREE.Mesh(
+          new THREE.BoxGeometry(0.9, 0.9, 0.9),
+          new THREE.MeshLambertMaterial({ color: 0xfde68a })
+        );
+        pHead.position.y = 2.25;
+        heldEggMesh = new THREE.Group();
+        heldEggMesh.position.set(0, 2.9, 0);
+        playerMeshGroup.add(pTorso, pHead, heldEggMesh);
+        scene.add(playerMeshGroup);
+
+        // Chicken Guardian 3D rig
+        guardianMeshGroup = new THREE.Group();
+        const chickMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+        const chickBody = new THREE.Mesh(new THREE.SphereGeometry(1.75, 10, 8), chickMat);
+        chickBody.scale.set(0.95, 0.9, 1.15);
+        chickBody.position.y = 1.9;
+        const chickHead = new THREE.Mesh(new THREE.SphereGeometry(1.0, 10, 8), chickMat);
+        chickHead.position.set(0, 3.35, 1.35);
+        const chickComb = new THREE.Mesh(
+          new THREE.BoxGeometry(0.35, 0.7, 0.8),
+          new THREE.MeshBasicMaterial({ color: 0xe11d48 })
+        );
+        chickComb.position.set(0, 4.25, 1.3);
+        const chickBeak = new THREE.Mesh(
+          new THREE.ConeGeometry(0.45, 1.0, 5),
+          new THREE.MeshBasicMaterial({ color: 0xf59e0b })
+        );
+        chickBeak.rotation.x = Math.PI / 2;
+        chickBeak.position.set(0, 3.2, 2.45);
+        guardianAlertMesh = new THREE.Mesh(
+          new THREE.OctahedronGeometry(0.55, 0),
+          new THREE.MeshBasicMaterial({ color: 0xfb7185 })
+        );
+        guardianAlertMesh.position.set(0, 5.2, 1.3);
+        guardianAlertMesh.visible = false;
+        guardianMeshGroup.userData.bodyMat = chickMat;
+        guardianMeshGroup.add(chickBody, chickHead, chickComb, chickBeak, guardianAlertMesh);
+        scene.add(guardianMeshGroup);
+      } else {
+        ctx2d = canvas.getContext('2d');
+      }
+
+      // =====================================================================
+      // 8. KEYBOARD INPUT HANDLING (IMMEDIATE START, PLAY, AND MENUS)
+      // =====================================================================
+      window.addEventListener('keydown', (ev) => {
+        const key = ev.key.toLowerCase();
+        if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(key)) {
+          ev.preventDefault();
+        }
+
+        SoundFX.unlock();
+
+        // Start or Resume screen: Space or Enter starts immediately
+        if (screenMode === 'start') {
+          if (key === ' ' || key === 'enter') {
+            beginOrResumePlay();
+          }
           return;
         }
 
-        // Global Menu Toggles
-        if (k === 'escape') {
-          if (activeMenu !== 'none') openMenu('none');
-          return;
-        }
-        if (k === 'p') {
-          openMenu(activeMenu === 'pause' ? 'none' : 'pause');
-          return;
-        }
-        if (k === 'v') {
-          AudioSys.muted = !AudioSys.muted;
-          updateHUD();
-          return;
-        }
-        if (k === 'm' || k === 'tab') {
-          openMenu(activeMenu === 'maps' ? 'none' : 'maps');
-          return;
-        }
-        if (k === 'u') {
-          openMenu(activeMenu === 'upgrades' ? 'none' : 'upgrades');
-          return;
-        }
-        if (k === 'h' || k === 'c') {
-          toggleControlsLegend();
+        // Global shortcuts
+        if (key === 'escape') {
+          if (screenMode !== 'playing') {
+            setScreenMode('playing');
+          }
           return;
         }
 
-        // Keyboard navigation inside open menus
-        if (activeMenu === 'maps') {
-          if (k === 'arrowup' || k === 'w') { menuIndex = (menuIndex - 1 + MAPS.length) % MAPS.length; renderMapsMenu(); }
-          if (k === 'arrowdown' || k === 's') { menuIndex = (menuIndex + 1) % MAPS.length; renderMapsMenu(); }
-          if (k === 'enter' || k === ' ') selectMapAction(menuIndex);
-          return;
-        }
-        if (activeMenu === 'upgrades') {
-          const count = 3;
-          if (k === 'arrowup' || k === 'w') { menuIndex = (menuIndex - 1 + count) % count; renderUpgradesMenu(); }
-          if (k === 'arrowdown' || k === 's') { menuIndex = (menuIndex + 1) % count; renderUpgradesMenu(); }
-          if (k === 'enter' || k === ' ') selectUpgradeAction(menuIndex);
+        if (key === 'p') {
+          setScreenMode(screenMode === 'paused' ? 'playing' : 'paused');
           return;
         }
 
-        keys[k] = true;
-        if (k === ' ' || k === 'f') tryInteract();
+        if (key === 'u') {
+          setScreenMode(screenMode === 'upgrades' ? 'playing' : 'upgrades');
+          return;
+        }
+
+        if (key === 'm') {
+          setScreenMode(screenMode === 'maps' ? 'playing' : 'maps');
+          return;
+        }
+
+        if (key === 'h' || key === 'c') {
+          save.hideLegend = !save.hideLegend;
+          applyLegendVisibility(true);
+          return;
+        }
+
+        // Menu navigation with Arrow keys / Enter / Space
+        if (screenMode === 'upgrades') {
+          if (key === 'arrowdown' || key === 's') {
+            menuCursor = (menuCursor + 1) % 4;
+            renderUpgradesModal();
+          } else if (key === 'arrowup' || key === 'w') {
+            menuCursor = (menuCursor + 3) % 4;
+            renderUpgradesModal();
+          } else if (key === 'enter' || key === ' ') {
+            purchaseUpgradeAt(menuCursor);
+          }
+          return;
+        }
+
+        if (screenMode === 'maps') {
+          if (key === 'arrowdown' || key === 's') {
+            menuCursor = (menuCursor + 1) % MAPS.length;
+            renderMapsModal();
+          } else if (key === 'arrowup' || key === 'w') {
+            menuCursor = (menuCursor + MAPS.length - 1) % MAPS.length;
+            renderMapsModal();
+          } else if (key === 'enter' || key === ' ') {
+            selectOrUnlockMapAt(menuCursor);
+          }
+          return;
+        }
+
+        if (screenMode === 'paused') {
+          if (key === 'enter' || key === ' ') {
+            beginOrResumePlay();
+          }
+          return;
+        }
+
+        // Active gameplay keys
+        const wasDown = !!pressedKeys[key];
+        pressedKeys[key] = true;
+
+        if (!wasDown && key === ' ') {
+          triggerJump();
+        }
+        if (!wasDown && (key === 'f' || key === 'e')) {
+          interactWithWorld();
+        }
+        if (!wasDown && key === 'shift') {
+          let ix = 0;
+          let iz = 0;
+          if (pressedKeys['a'] || pressedKeys['arrowleft']) ix -= 1;
+          if (pressedKeys['d'] || pressedKeys['arrowright']) ix += 1;
+          if (pressedKeys['w'] || pressedKeys['arrowup']) iz -= 1;
+          if (pressedKeys['s'] || pressedKeys['arrowdown']) iz += 1;
+          const sinY = Math.sin(camYaw);
+          const cosY = Math.cos(camYaw);
+          triggerDash(ix * cosY + iz * sinY, -ix * sinY + iz * cosY);
+        }
       });
 
-      window.addEventListener('keyup', (e) => {
-        keys[e.key.toLowerCase()] = false;
+      window.addEventListener('keyup', (ev) => {
+        pressedKeys[ev.key.toLowerCase()] = false;
       });
 
-      // ============================================================
-      // 9. MAIN LOOP
-      // ============================================================
-      function update(dt) {
-        elapsed += dt;
-        if (save.passiveRate > 0) save.money += save.passiveRate * dt;
-        if (invulnTimer > 0) invulnTimer = Math.max(0, invulnTimer - dt);
+      // =====================================================================
+      // 9. SIMULATION STEP & RENDER LOOP
+      // =====================================================================
+      function stepSimulation(dt) {
+        elapsedTime += dt;
+        const mapObj = getCurrentMap();
 
-        // Camera rotation (Q / E)
-        if (keys['q']) camAngle += 1.9 * dt;
-        if (keys['e']) camAngle -= 1.9 * dt;
-
-        // Movement relative to camera angle
-        let inX = 0, inZ = 0;
-        if (keys['w'] || keys['arrowup']) inZ -= 1;
-        if (keys['s'] || keys['arrowdown']) inZ += 1;
-        if (keys['a'] || keys['arrowleft']) inX -= 1;
-        if (keys['d'] || keys['arrowright']) inX += 1;
-
-        const len = Math.hypot(inX, inZ);
-        if (len > 0) { inX /= len; inZ /= len; }
-
-        const maxStam = getMaxStamina();
-        const sprinting = keys['shift'] && len > 0 && stamina > 2;
-        if (sprinting) stamina = Math.max(0, stamina - 34 * dt);
-        else stamina = Math.min(maxStam, stamina + 20 * dt);
-        staminaFill.style.width = `${(stamina / maxStam) * 100}%`;
-
-        const speed = getBaseSpeed() * (sprinting ? 1.48 : 1.0);
-        const sinC = Math.sin(camAngle), cosC = Math.cos(camAngle);
-        const moveX = inX * cosC + inZ * sinC;
-        const moveZ = -inX * sinC + inZ * cosC;
-
-        playerGroup.position.x = Math.max(-ARENA_HALF_X, Math.min(ARENA_HALF_X, playerGroup.position.x + moveX * speed * dt));
-        playerGroup.position.z = Math.max(ARENA_MIN_Z, Math.min(ARENA_MAX_Z, playerGroup.position.z + moveZ * speed * dt));
-
-        if (len > 0) {
-          playerGroup.rotation.y = Math.atan2(moveX, moveZ);
-          legL.rotation.x = Math.sin(elapsed * (sprinting ? 18 : 12)) * 0.55;
-          legR.rotation.x = -Math.sin(elapsed * (sprinting ? 18 : 12)) * 0.55;
-        } else {
-          legL.rotation.x = 0; legR.rotation.x = 0;
+        // Passive egg income over time
+        if (save.passiveRate > 0) {
+          save.eggs += save.passiveRate * getIncomeMultiplier() * dt;
         }
 
-        // Eggs idle bob + interaction prompt
+        if (player.invuln > 0) {
+          player.invuln = Math.max(0, player.invuln - dt);
+        }
+        if (dashCooldown > 0) {
+          dashCooldown = Math.max(0, dashCooldown - dt);
+        }
+
+        // Camera turn with Q
+        if (pressedKeys['q']) {
+          camYaw += 2.0 * dt;
+        }
+
+        // Directional movement input
+        let moveInX = 0;
+        let moveInZ = 0;
+        if (pressedKeys['a'] || pressedKeys['arrowleft']) moveInX -= 1;
+        if (pressedKeys['d'] || pressedKeys['arrowright']) moveInX += 1;
+        if (pressedKeys['w'] || pressedKeys['arrowup']) moveInZ -= 1;
+        if (pressedKeys['s'] || pressedKeys['arrowdown']) moveInZ += 1;
+
+        const inputLen = Math.hypot(moveInX, moveInZ);
+        if (inputLen > 0) {
+          moveInX /= inputLen;
+          moveInZ /= inputLen;
+        }
+
+        const sinY = Math.sin(camYaw);
+        const cosY = Math.cos(camYaw);
+        const worldDirX = moveInX * cosY + moveInZ * sinY;
+        const worldDirZ = -moveInX * sinY + moveInZ * cosY;
+
+        if (player.dashTimer > 0) {
+          player.dashTimer = Math.max(0, player.dashTimer - dt);
+          const dashSpeed = getMoveSpeed() * 2.4;
+          player.x += player.dashDirX * dashSpeed * dt;
+          player.z += player.dashDirZ * dashSpeed * dt;
+        } else if (inputLen > 0) {
+          const speed = getMoveSpeed();
+          player.x += worldDirX * speed * dt;
+          player.z += worldDirZ * speed * dt;
+          player.yaw = Math.atan2(worldDirX, worldDirZ);
+        }
+
+        // Vertical jump physics
+        if (player.y > 0 || player.vy > 0) {
+          player.y += player.vy * dt;
+          player.vy -= 24.0 * dt;
+          if (player.y <= 0) {
+            player.y = 0;
+            player.vy = 0;
+          }
+        }
+
+        // Clamp player inside arena
+        player.x = Math.max(-ARENA_HALF_W, Math.min(ARENA_HALF_W, player.x));
+        player.z = Math.max(ARENA_MIN_Z, Math.min(ARENA_MAX_Z, player.z));
+
+        // Auto-place egg when reaching Barn Base safe zone
+        if (heldEgg && player.z >= BARN_SAFE_Z) {
+          depositHeldEgg();
+        }
+
+        // Proximity prompt for nearby eggs or barn drop
         let nearEgg = false;
-        nestEggs.forEach((item, i) => {
-          item.mesh.rotation.y += dt * 1.3;
-          item.mesh.position.y = 1.1 + Math.sin(elapsed * 3.2 + i) * 0.16;
-          if (item.type.mythic) {
-            const hue = (elapsed * 0.35) % 1;
-            item.mesh.material.color.setHSL(hue, 0.9, 0.6);
+        for (let i = 0; i < spawnEggs.length; i++) {
+          const dist = Math.hypot(player.x - spawnEggs[i].x, player.z - spawnEggs[i].z);
+          if (dist < 3.8) {
+            nearEgg = true;
+            break;
           }
-          const d = Math.hypot(playerGroup.position.x - item.mesh.position.x, playerGroup.position.z - item.mesh.position.z);
-          if (d < 3.8) nearEgg = true;
+        }
+
+        if (heldEgg) {
+          chaseBanner.style.display = 'block';
+          actionPrompt.style.display = player.z >= BARN_SAFE_Z - 1.5 ? 'block' : 'none';
+          if (actionPrompt.style.display === 'block') {
+            actionPrompt.innerHTML = 'Press <span class="kbd">F</span> or walk into Barn Base to Place Egg';
+          }
+        } else {
+          chaseBanner.style.display = 'none';
+          if (nearEgg && !heldEgg) {
+            actionPrompt.style.display = 'block';
+            actionPrompt.innerHTML = 'Press <span class="kbd">F</span> or <span class="kbd">E</span> to Steal Egg';
+          } else {
+            actionPrompt.style.display = 'none';
+          }
+        }
+
+        // Chicken Guardian patrol & chase logic
+        const distToNest = Math.hypot(player.x - NEST_POS.x, player.z - NEST_POS.z);
+        const inBarnSafe = player.z >= BARN_SAFE_Z;
+
+        if (inBarnSafe) {
+          guardian.chasing = false;
+        } else if (heldEgg || distToNest < 7.5) {
+          guardian.chasing = true;
+        }
+
+        if (guardian.chasing && !inBarnSafe) {
+          const dx = player.x - guardian.x;
+          const dz = player.z - guardian.z;
+          const dist = Math.hypot(dx, dz) || 1;
+          guardian.x += (dx / dist) * mapObj.guardianChaseSpeed * dt;
+          guardian.z += (dz / dist) * mapObj.guardianChaseSpeed * dt;
+          guardian.yaw = Math.atan2(dx, dz);
+
+          // Catch check
+          if (dist < 2.2 && player.invuln <= 0 && player.y < 1.3) {
+            SoundFX.caught();
+            if (heldEgg) {
+              spawnEggs.push({
+                id: `dropped_${Date.now()}`,
+                x: Math.max(-18, Math.min(18, player.x)),
+                z: Math.max(-18, Math.min(10, player.z)),
+                rarity: heldEgg
+              });
+              heldEgg = null;
+              updateThreeHeldEgg();
+              rebuildThreeNestEggs();
+            }
+            guardian.chasing = false;
+            player.invuln = 1.6;
+            player.x = BARN_DROP_POS.x;
+            player.y = 0;
+            player.z = BARN_DROP_POS.z;
+            guardian.x = NEST_POS.x;
+            guardian.z = NEST_POS.z + 3.5;
+            showToast('Caught by the Chicken Guardian! Knocked back to Barn Base.');
+            syncHud(true);
+          }
+        } else {
+          guardian.patrolAngle += dt * (mapObj.guardianPatrolSpeed / 5.5);
+          const targetX = NEST_POS.x + Math.cos(guardian.patrolAngle) * 5.5;
+          const targetZ = NEST_POS.z + Math.sin(guardian.patrolAngle) * 4.5;
+          const dx = targetX - guardian.x;
+          const dz = targetZ - guardian.z;
+          guardian.x += dx * Math.min(1, dt * 3.5);
+          guardian.z += dz * Math.min(1, dt * 3.5);
+          guardian.yaw = Math.atan2(dx, dz);
+        }
+
+        // Sync Three.js transforms or draw 2D fallback
+        if (useThree && playerMeshGroup && guardianMeshGroup) {
+          playerMeshGroup.position.set(player.x, player.y, player.z);
+          playerMeshGroup.rotation.y = player.yaw;
+          playerMeshGroup.visible = !(player.invuln > 0 && Math.floor(elapsedTime * 16) % 2 === 0);
+
+          guardianMeshGroup.position.set(guardian.x, 0, guardian.z);
+          guardianMeshGroup.rotation.y = guardian.yaw;
+          if (guardianAlertMesh) {
+            guardianAlertMesh.visible = guardian.chasing;
+            guardianAlertMesh.rotation.y += dt * 4.5;
+          }
+
+          nestEggsGroup.children.forEach((mesh, idx) => {
+            mesh.rotation.y += dt * 1.4;
+            mesh.position.y = 0.85 + Math.sin(elapsedTime * 3 + idx) * 0.14;
+          });
+
+          const camDist = 15;
+          const desiredX = player.x + Math.sin(camYaw) * camDist;
+          const desiredZ = player.z + Math.cos(camYaw) * camDist;
+          camera.position.x += (desiredX - camera.position.x) * Math.min(1, dt * 6);
+          camera.position.y = 11.5;
+          camera.position.z += (desiredZ - camera.position.z) * Math.min(1, dt * 6);
+          camera.lookAt(player.x, player.y + 1.5, player.z);
+        } else if (ctx2d) {
+          render2DFallback(mapObj);
+        }
+
+        syncHud(false);
+      }
+
+      function render2DFallback(mapObj) {
+        const w = canvas.width;
+        const h = canvas.height;
+        ctx2d.fillStyle = mapObj.groundHex;
+        ctx2d.fillRect(0, 0, w, h);
+
+        const cx = w * 0.5;
+        const cy = h * 0.52;
+        const scale = Math.min(w, h) / 56;
+        const ox = cx - player.x * scale;
+        const oy = cy - player.z * scale;
+
+        // Barn safe zone
+        ctx2d.fillStyle = mapObj.barnZoneHex;
+        ctx2d.fillRect(ox - 12 * scale, oy + (BARN_SAFE_Z - 2) * scale, 24 * scale, 10 * scale);
+
+        // Nest circle
+        ctx2d.strokeStyle = '#92400e';
+        ctx2d.lineWidth = 3;
+        ctx2d.beginPath();
+        ctx2d.arc(ox + NEST_POS.x * scale, oy + NEST_POS.z * scale, 4 * scale, 0, Math.PI * 2);
+        ctx2d.stroke();
+
+        // Spawned eggs
+        spawnEggs.forEach((e) => {
+          ctx2d.fillStyle = e.rarity.colorHex;
+          ctx2d.beginPath();
+          ctx2d.arc(ox + e.x * scale, oy + e.z * scale, 0.65 * scale, 0, Math.PI * 2);
+          ctx2d.fill();
         });
 
-        // Auto-deposit when deep in safe zone OR prompt with Space/F
-        if (carriedEgg && playerGroup.position.z >= SAFE_Z + 1.0) {
-          depositEgg();
-        }
+        // Guardian
+        ctx2d.fillStyle = guardian.chasing ? '#fb7185' : mapObj.guardianHex;
+        ctx2d.beginPath();
+        ctx2d.arc(ox + guardian.x * scale, oy + guardian.z * scale, 1.5 * scale, 0, Math.PI * 2);
+        ctx2d.fill();
 
-        if (carriedEgg) {
-          statusBanner.style.display = 'block';
-          statusBanner.classList.add('danger');
-          statusBanner.textContent = `🐔 CHASING! Bring ${carriedEgg.name} to the Barn!`;
-          interactPrompt.style.display = 'none';
-        } else {
-          statusBanner.style.display = 'none';
-          interactPrompt.style.display = nearEgg ? 'block' : 'none';
-        }
+        // Player
+        ctx2d.fillStyle = '#38bdf8';
+        ctx2d.beginPath();
+        ctx2d.arc(ox + player.x * scale, oy + player.z * scale, 1.05 * scale, 0, Math.PI * 2);
+        ctx2d.fill();
+      }
 
-        // Giant Chicken AI (chases if carrying egg or player enters nest radius)
-        const distToNest = Math.hypot(playerGroup.position.x - NEST_POS.x, playerGroup.position.z - NEST_POS.z);
-        const playerInSafe = playerGroup.position.z >= SAFE_Z;
-        if (!playerInSafe && (carriedEgg || distToNest < 7.5)) {
-          chickenChasing = true;
-        } else if (playerInSafe) {
-          chickenChasing = false;
-        }
+      let prevFrameTime = performance.now();
+      let autoSaveTimer = 0;
 
-        if (chickenChasing && !playerInSafe) {
-          angerIcon.visible = true;
-          angerIcon.rotation.y += dt * 5;
-          chickBodyMat.color.setHex(0xfda4af);
-          wingL.rotation.z = Math.sin(elapsed * 20) * 0.65;
-          wingR.rotation.z = -Math.sin(elapsed * 20) * 0.65;
+      function mainLoop(now) {
+        requestAnimationFrame(mainLoop);
+        const dt = Math.min(0.05, Math.max(0.001, (now - prevFrameTime) / 1000));
+        prevFrameTime = now;
 
-          const dx = playerGroup.position.x - chickenGroup.position.x;
-          const dz = playerGroup.position.z - chickenGroup.position.z;
-          const dist = Math.hypot(dx, dz) || 1;
-          chickenGroup.position.x += (dx / dist) * activeMapData.chaseSpeed * dt;
-          chickenGroup.position.z += (dz / dist) * activeMapData.chaseSpeed * dt;
-          chickenGroup.rotation.y = Math.atan2(dx, dz);
-
-          if (dist < 2.6 && invulnTimer <= 0) {
-            AudioSys.play('caught');
-            carriedEgg = null;
-            clearGroup(carrySlot);
-            chickenChasing = false;
-            invulnTimer = 1.6;
-            playerGroup.position.set(0, 0, 19);
-            chickenGroup.position.set(0, 0, NEST_POS.z + 4.5);
-            if (nestEggs.length < 4) spawnNestEggs();
-            showToast('Caught! You dropped the egg and got knocked back to base.');
+        if (screenMode === 'playing') {
+          stepSimulation(dt);
+          autoSaveTimer += dt;
+          if (autoSaveTimer >= 4) {
+            autoSaveTimer = 0;
+            persistState();
           }
         } else {
-          angerIcon.visible = false;
-          chickBodyMat.color.setHex(activeMapData.chickenColor);
-          wingL.rotation.z = Math.sin(elapsed * 4) * 0.14;
-          wingR.rotation.z = -Math.sin(elapsed * 4) * 0.14;
-
-          chickenPatrolAngle += dt * (activeMapData.patrolSpeed / 6);
-          const tx = NEST_POS.x + Math.cos(chickenPatrolAngle) * 6.5;
-          const tz = NEST_POS.z + Math.sin(chickenPatrolAngle) * 5.2;
-          chickenGroup.position.x += (tx - chickenGroup.position.x) * Math.min(1, dt * 3);
-          chickenGroup.position.z += (tz - chickenGroup.position.z) * Math.min(1, dt * 3);
-          chickenGroup.rotation.y = Math.atan2(tx - chickenGroup.position.x, tz - chickenGroup.position.z);
+          elapsedTime += dt;
+          if (useThree && camera) {
+            camera.position.set(Math.sin(elapsedTime * 0.25) * 16, 12, 21);
+            camera.lookAt(0, 1.5, 0);
+          }
         }
 
-        // Orbit-ready chase camera
-        const camDist = 16;
-        const targetX = playerGroup.position.x + Math.sin(camAngle) * camDist;
-        const targetZ = playerGroup.position.z + Math.cos(camAngle) * camDist;
-        camera.position.x += (targetX - camera.position.x) * Math.min(1, dt * 6);
-        camera.position.y = 12.2;
-        camera.position.z += (targetZ - camera.position.z) * Math.min(1, dt * 6);
-        camera.lookAt(playerGroup.position.x, 1.8, playerGroup.position.z);
-
-        updateHUD();
-      }
-
-      let lastTime = performance.now();
-      let saveTick = 0;
-      function animate(now) {
-        requestAnimationFrame(animate);
-        const dt = Math.min((now - lastTime) / 1000, 0.05);
-        lastTime = now;
-
-        if (activeMenu === 'none') {
-          update(dt);
-          saveTick += dt;
-          if (saveTick > 3) { saveTick = 0; persistSave(); }
-        } else {
-          elapsed += dt;
-          camera.position.set(Math.sin(elapsed * 0.25) * 18, 13, 22);
-          camera.lookAt(0, 1.5, -2);
+        if (useThree && renderer && scene && camera) {
+          renderer.render(scene, camera);
         }
-        renderer.render(scene, camera);
       }
 
-      window.addEventListener('resize', () => {
-        camera.aspect = window.innerWidth / window.innerHeight;
-        camera.updateProjectionMatrix();
-        renderer.setSize(window.innerWidth, window.innerHeight);
-      });
+      function handleResize() {
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        if (useThree && renderer && camera) {
+          camera.aspect = w / Math.max(1, h);
+          camera.updateProjectionMatrix();
+          renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+          renderer.setSize(w, h);
+        } else if (ctx2d) {
+          const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+          canvas.width = Math.floor(w * dpr);
+          canvas.height = Math.floor(h * dpr);
+          ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+      }
 
-      buildMap(save.currentMap);
-      applyControlsVisibility();
-      updateHUD();
-      requestAnimationFrame(animate);
+      window.addEventListener('resize', handleResize);
+      handleResize();
+      applyLegendVisibility(false);
+      loadArenaMap(save.selectedMap);
+      setScreenMode('start');
+      requestAnimationFrame(mainLoop);
     })();
   </script>
 </body>
