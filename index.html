@@ -477,7 +477,7 @@
   </header>
 
   <!-- Status banners & toast -->
-  <div id="chaseBanner">🐔 CHICKEN GUARDIAN CHASING! Reach the Barn Base!</div>
+  <div id="chaseBanner">SAFE — Grab an egg!</div>
   <div id="actionPrompt">Press <span class="kbd">F</span> or <span class="kbd">E</span> to Steal Egg</div>
   <div id="toastBox"></div>
 
@@ -1621,15 +1621,25 @@
           }
         }
 
-        if (heldEgg) {
+        const carryingEgg = Boolean(heldEgg);
+
+        if (carryingEgg) {
           chaseBanner.style.display = 'block';
+          chaseBanner.textContent = '🐔 CHICKEN GUARDIAN CHASING! Reach the Barn Base!';
+          chaseBanner.style.background = 'rgba(136, 19, 55, 0.92)';
+          chaseBanner.style.borderColor = '#fb7185';
+          chaseBanner.style.color = '#ffe4e6';
           actionPrompt.style.display = player.z >= BARN_SAFE_Z - 1.5 ? 'block' : 'none';
           if (actionPrompt.style.display === 'block') {
             actionPrompt.innerHTML = 'Press <span class="kbd">F</span> or walk into Barn Base to Place Egg';
           }
         } else {
-          chaseBanner.style.display = 'none';
-          if (nearEgg && !heldEgg) {
+          chaseBanner.style.display = 'block';
+          chaseBanner.textContent = 'SAFE — Grab an egg!';
+          chaseBanner.style.background = 'rgba(20, 83, 45, 0.88)';
+          chaseBanner.style.borderColor = '#4ade80';
+          chaseBanner.style.color = '#dcfce7';
+          if (nearEgg) {
             actionPrompt.style.display = 'block';
             actionPrompt.innerHTML = 'Press <span class="kbd">F</span> or <span class="kbd">E</span> to Steal Egg';
           } else {
@@ -1637,17 +1647,11 @@
           }
         }
 
-        // Chicken Guardian patrol & chase logic
-        const distToNest = Math.hypot(player.x - NEST_POS.x, player.z - NEST_POS.z);
+        // Chicken Guardian AI: ONLY chases when carryingEgg is true
         const inBarnSafe = player.z >= BARN_SAFE_Z;
+        guardian.chasing = carryingEgg && !inBarnSafe;
 
-        if (inBarnSafe) {
-          guardian.chasing = false;
-        } else if (heldEgg || distToNest < 7.5) {
-          guardian.chasing = true;
-        }
-
-        if (guardian.chasing && !inBarnSafe) {
+        if (guardian.chasing) {
           const dx = player.x - guardian.x;
           const dz = player.z - guardian.z;
           const dist = Math.hypot(dx, dz) || 1;
@@ -1655,20 +1659,18 @@
           guardian.z += (dz / dist) * mapObj.guardianChaseSpeed * dt;
           guardian.yaw = Math.atan2(dx, dz);
 
-          // Catch check
+          // Catch check (only possible while actively chasing with an egg)
           if (dist < 2.2 && player.invuln <= 0 && player.y < 1.3) {
             SoundFX.caught();
-            if (heldEgg) {
-              spawnEggs.push({
-                id: `dropped_${Date.now()}`,
-                x: Math.max(-18, Math.min(18, player.x)),
-                z: Math.max(-18, Math.min(10, player.z)),
-                rarity: heldEgg
-              });
-              heldEgg = null;
-              updateThreeHeldEgg();
-              rebuildThreeNestEggs();
-            }
+            spawnEggs.push({
+              id: `dropped_${Date.now()}`,
+              x: Math.max(-18, Math.min(18, player.x)),
+              z: Math.max(-18, Math.min(10, player.z)),
+              rarity: heldEgg
+            });
+            heldEgg = null;
+            updateThreeHeldEgg();
+            rebuildThreeNestEggs();
             guardian.chasing = false;
             player.invuln = 1.6;
             player.x = BARN_DROP_POS.x;
@@ -1676,10 +1678,11 @@
             player.z = BARN_DROP_POS.z;
             guardian.x = NEST_POS.x;
             guardian.z = NEST_POS.z + 3.5;
-            showToast('Caught by the Chicken Guardian! Knocked back to Barn Base.');
+            showToast('Caught by the Chicken Guardian! Dropped egg & returned to Barn Base.');
             syncHud(true);
           }
         } else {
+          // Calmly patrol around the egg nest (or smoothly return if previously chasing)
           guardian.patrolAngle += dt * (mapObj.guardianPatrolSpeed / 5.5);
           const targetX = NEST_POS.x + Math.cos(guardian.patrolAngle) * 5.5;
           const targetZ = NEST_POS.z + Math.sin(guardian.patrolAngle) * 4.5;
