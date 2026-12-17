@@ -1,0 +1,1354 @@
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Steal an Egg 3D — Chromebook Edition</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    :root {
+      --panel: rgba(15, 23, 42, 0.88);
+      --border: rgba(255, 255, 255, 0.18);
+      --gold: #fbbf24;
+      --green: #4ade80;
+      --red: #fb7185;
+      --sky: #38bdf8;
+      --purple: #c084fc;
+      --text: #f8fafc;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: #0f172a;
+      color: var(--text);
+    }
+
+    #gameCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+    }
+
+    /* Compact Chromebook HUD (tuned for 1366x768) */
+    #hud {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      padding: 8px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      pointer-events: none;
+      z-index: 100;
+    }
+
+    .hud-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      pointer-events: auto;
+    }
+
+    .pill {
+      background: var(--panel);
+      border: 1.5px solid var(--border);
+      border-radius: 999px;
+      padding: 4px 11px;
+      font-size: 0.86rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);
+      white-space: nowrap;
+    }
+
+    .pill.money { border-color: var(--gold); color: #fde68a; }
+    .pill.income { border-color: var(--green); color: #bbf7d0; }
+    .pill.eggs { border-color: var(--sky); color: #bae6fd; }
+    .pill.speed { border-color: var(--purple); color: #e9d5ff; }
+    .pill.map-pill { border-color: rgba(255,255,255,0.28); color: #f1f5f9; }
+
+    .btn {
+      background: var(--panel);
+      border: 1.5px solid var(--border);
+      color: #fff;
+      border-radius: 10px;
+      padding: 5px 10px;
+      font-family: inherit;
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.3);
+      transition: transform 0.08s ease, filter 0.12s ease;
+    }
+
+    .btn:hover:not(:disabled) { filter: brightness(1.16); transform: translateY(-1px); }
+    .btn:active:not(:disabled) { transform: translateY(0); filter: brightness(0.95); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-upgrade { background: #15803d; border-color: #86efac; }
+    .btn-maps { background: #b45309; border-color: #fde047; }
+
+    .kbd {
+      display: inline-block;
+      background: rgba(255, 255, 255, 0.16);
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      border-bottom-width: 2px;
+      border-radius: 4px;
+      padding: 0 5px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: #fff;
+      line-height: 1.35;
+    }
+
+    /* Status Banner */
+    #statusBanner {
+      position: fixed;
+      top: 48px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 12;
+      pointer-events: none;
+      background: rgba(15, 23, 42, 0.9);
+      border: 2px solid #fde047;
+      color: #fef08a;
+      border-radius: 999px;
+      padding: 4px 16px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      display: none;
+      white-space: nowrap;
+    }
+
+    #statusBanner.danger {
+      border-color: #fb7185;
+      color: #fecdd3;
+      background: rgba(136, 19, 55, 0.92);
+    }
+
+    /* Compact Interact Prompt */
+    #interactPrompt {
+      position: fixed;
+      bottom: 66px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 12;
+      pointer-events: none;
+      background: rgba(15, 23, 42, 0.9);
+      border: 2px solid var(--sky);
+      color: #e0f2fe;
+      border-radius: 12px;
+      padding: 6px 14px;
+      font-size: 0.86rem;
+      font-weight: 700;
+      display: none;
+    }
+
+    /* Toast */
+    #toast {
+      position: fixed;
+      top: 84px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 25;
+      background: rgba(15, 23, 42, 0.94);
+      border: 2px solid var(--sky);
+      color: #fff;
+      border-radius: 12px;
+      padding: 7px 14px;
+      font-weight: 700;
+      font-size: 0.88rem;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+      white-space: nowrap;
+    }
+    #toast.show { opacity: 1; }
+
+    /* Bottom-left Compact Keybind Legend */
+    #keyLegend {
+      position: fixed;
+      bottom: 10px;
+      left: 10px;
+      z-index: 11;
+      background: rgba(15, 23, 42, 0.84);
+      border: 1.5px solid rgba(255, 255, 255, 0.16);
+      border-radius: 10px;
+      padding: 6px 28px 6px 10px;
+      font-size: 0.74rem;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      max-width: 78vw;
+      pointer-events: auto;
+      color: #cbd5e1;
+      align-items: center;
+    }
+
+    #keyLegend.hidden {
+      display: none;
+    }
+
+    #closeLegendBtn {
+      position: absolute;
+      top: 3px;
+      right: 5px;
+      background: transparent;
+      border: none;
+      color: #94a3b8;
+      font-size: 0.95rem;
+      font-weight: 800;
+      cursor: pointer;
+      line-height: 1;
+      padding: 2px 4px;
+      border-radius: 4px;
+    }
+
+    #closeLegendBtn:hover {
+      color: #f8fafc;
+      background: rgba(255, 255, 255, 0.14);
+    }
+
+    /* Bottom-right Sprint Stamina Bar */
+    #staminaBox {
+      position: fixed;
+      bottom: 10px;
+      right: 10px;
+      z-index: 11;
+      background: rgba(15, 23, 42, 0.84);
+      border: 1.5px solid var(--sky);
+      border-radius: 10px;
+      padding: 6px 10px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    .bar-track {
+      width: 68px;
+      height: 8px;
+      background: rgba(255, 255, 255, 0.18);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%;
+      width: 100%;
+      background: var(--sky);
+    }
+
+    /* Modals */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 300;
+      background: rgba(6, 12, 24, 0.76);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+      pointer-events: auto;
+    }
+    .overlay.hidden {
+      display: none;
+      pointer-events: none;
+    }
+
+    .card {
+      position: relative;
+      width: 100%;
+      max-width: 500px;
+      max-height: 92vh;
+      overflow-y: auto;
+      background: #0f172a;
+      border: 2px solid rgba(255, 255, 255, 0.22);
+      border-radius: 20px;
+      padding: 20px;
+      text-align: center;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+      pointer-events: auto;
+    }
+
+    .modal-close-x {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      border: 1.5px solid rgba(255, 255, 255, 0.25);
+      background: rgba(255, 255, 255, 0.08);
+      color: #f8fafc;
+      font-size: 1.15rem;
+      font-weight: 800;
+      line-height: 1;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.12s ease, transform 0.08s ease;
+    }
+    .modal-close-x:hover { background: rgba(251, 113, 133, 0.35); border-color: #fb7185; }
+    .modal-close-x:active { transform: scale(0.95); }
+
+    .rarity-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+      margin: 10px 0 14px;
+      text-align: left;
+    }
+    .rarity-item {
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 8px;
+      padding: 6px 8px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.78rem;
+    }
+    .dot {
+      width: 14px;
+      height: 18px;
+      border-radius: 50% 50% 48% 48% / 60% 60% 40% 40%;
+      flex-shrink: 0;
+    }
+
+    .menu-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin: 12px 0 14px;
+      text-align: left;
+    }
+
+    .menu-item {
+      background: rgba(255,255,255,0.06);
+      border: 2px solid rgba(255,255,255,0.12);
+      border-radius: 12px;
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      cursor: pointer;
+      pointer-events: auto;
+      transition: border-color 0.12s ease, background 0.12s ease, transform 0.08s ease;
+    }
+    .menu-item:hover {
+      background: rgba(255, 255, 255, 0.11);
+      border-color: rgba(255, 255, 255, 0.32);
+    }
+    .menu-item:active { transform: scale(0.99); }
+    .menu-item.selected {
+      border-color: var(--sky);
+      background: rgba(56, 189, 248, 0.16);
+    }
+    .menu-item.active {
+      border-color: var(--green);
+    }
+    .menu-item h4 { font-size: 0.96rem; margin-bottom: 2px; }
+    .menu-item p { font-size: 0.78rem; color: #cbd5e1; }
+
+    #cdnError {
+      position: fixed;
+      inset: 0;
+      z-index: 99;
+      background: #0f172a;
+      color: #f8fafc;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      text-align: center;
+    }
+    #cdnError .box {
+      max-width: 520px;
+      background: #1e293b;
+      border: 2px solid #fb7185;
+      border-radius: 16px;
+      padding: 22px;
+    }
+    #cdnError code {
+      background: #0f172a;
+      padding: 2px 6px;
+      border-radius: 4px;
+      color: #fde047;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- Fallback if school Wi-Fi blocks Three.js CDN -->
+  <div id="cdnError">
+    <div class="box">
+      <h2 style="color:#fb7185;margin-bottom:8px;">⚠️ Three.js Could Not Load</h2>
+      <p style="font-size:0.92rem;color:#cbd5e1;margin-bottom:12px;">
+        Your school Wi-Fi may be blocking the external <code>cdnjs.cloudflare.com</code> script.
+      </p>
+      <p style="font-size:0.88rem;line-height:1.5;color:#e2e8f0;text-align:left;">
+        <strong>How to fix for GitHub Pages:</strong><br/>
+        1. Download <code>three.min.js</code> (Three.js r128) and upload it to the same folder as <code>index.html</code>.<br/>
+        2. Change the script tag in <code>index.html</code> to:<br/>
+        <code>&lt;script src="three.min.js"&gt;&lt;/script&gt;</code>
+      </p>
+    </div>
+  </div>
+
+  <!-- Compact HUD -->
+  <div id="hud">
+    <div class="hud-row">
+      <div class="pill money">💵 $<span id="moneyVal">0</span></div>
+      <div class="pill income">📈 +$<span id="incomeVal">0</span>/s</div>
+      <div class="pill eggs">🥚 <span id="eggsVal">0</span></div>
+      <div class="pill speed">👟 Lv.<span id="speedLvVal">1</span></div>
+      <div class="pill map-pill">📍 <span id="mapNameVal">Sunny Farm</span></div>
+    </div>
+    <div class="hud-row">
+      <button class="btn btn-upgrade" id="upgradeBtn" tabindex="-1">⚡ Upgrades <span class="kbd">U</span></button>
+      <button class="btn btn-maps" id="mapsBtn" tabindex="-1">🗺️ Maps <span class="kbd">M</span></button>
+      <button class="btn" id="controlsToggleBtn" tabindex="-1" title="Show/Hide Controls (H)">❓ <span class="kbd">H</span></button>
+      <button class="btn" id="pauseMuteBtn" tabindex="-1"><span id="audioIcon">🔊</span> <span class="kbd">P</span></button>
+    </div>
+  </div>
+
+  <div id="statusBanner">🐔 CHASING! Bring egg to the Barn!</div>
+  <div id="interactPrompt">Press <span class="kbd">Space</span> or <span class="kbd">F</span> to steal egg</div>
+  <div id="toast"></div>
+
+  <!-- Keyboard Legend -->
+  <div id="keyLegend">
+    <button id="closeLegendBtn" title="Hide Controls (H)" tabindex="-1">×</button>
+    <span><span class="kbd">WASD</span> / <span class="kbd">Arrows</span> Move</span>
+    <span><span class="kbd">Q</span>/<span class="kbd">E</span> Camera</span>
+    <span><span class="kbd">Space</span>/<span class="kbd">F</span> Grab &amp; Place</span>
+    <span><span class="kbd">Shift</span> Sprint</span>
+    <span><span class="kbd">U</span> Upgrades</span>
+    <span><span class="kbd">M</span>/<span class="kbd">Tab</span> Maps</span>
+    <span><span class="kbd">H</span> Controls</span>
+    <span><span class="kbd">P</span> Pause/Mute</span>
+    <span><span class="kbd">Esc</span> Close</span>
+  </div>
+
+  <!-- Sprint Bar -->
+  <div id="staminaBox">
+    <span><span class="kbd">Shift</span> Sprint</span>
+    <span class="bar-track"><span class="bar-fill" id="staminaFill"></span></span>
+  </div>
+
+  <!-- Start Modal -->
+  <div class="overlay" id="startOverlay">
+    <div class="card">
+      <div class="logo">STEAL AN EGG 3D</div>
+      <p class="subtitle">Chromebook Edition • Full Keyboard Controls • 60 FPS Low-Power WebGL</p>
+
+      <div class="rarity-grid">
+        <div class="rarity-item"><span class="dot" style="background:#f8fafc"></span><div><b>Common</b> • $2/s</div></div>
+        <div class="rarity-item"><span class="dot" style="background:#38bdf8"></span><div><b>Rare</b> • $8/s</div></div>
+        <div class="rarity-item"><span class="dot" style="background:#c084fc"></span><div><b>Epic</b> • $22/s</div></div>
+        <div class="rarity-item"><span class="dot" style="background:#fbbf24"></span><div><b>Legendary</b> • $60/s</div></div>
+        <div class="rarity-item" style="grid-column: span 2;"><span class="dot" style="background:linear-gradient(135deg,#f43f5e,#fde047,#38bdf8)"></span><div><b>Mythic Egg</b> • $180/s passive cash!</div></div>
+      </div>
+
+      <button class="primary-btn" id="playBtn">▶ PLAY (Press Enter or Space)</button>
+      <p style="font-size:0.78rem;color:#94a3b8;margin-top:10px;">
+        No mouse required! Use <b>WASD/Arrows</b> to move, <b>Q/E</b> to rotate camera, <b>Space/F</b> to grab eggs.
+      </p>
+  <!-- Maps Modal (Keyboard & Mouse Friendly) -->
+  <div class="overlay hidden" id="mapsOverlay">
+    <div class="card">
+      <button class="modal-close-x" id="closeMapsX" title="Close (Esc)" aria-label="Close Maps">×</button>
+      <h2 style="font-size:1.45rem;color:#fde047;margin-bottom:4px;">🗺️ Unlock &amp; Switch Maps</h2>
+      <p class="subtitle">Click a map card/button or use <span class="kbd">↑</span>/<span class="kbd">↓</span> + <span class="kbd">Enter</span>.</p>
+      <div class="menu-list" id="mapList"></div>
+      <button class="primary-btn" id="closeMapsBtn">Close (Esc)</button>
+    </div>
+  </div>
+
+  <!-- Upgrades Modal (Keyboard & Mouse Friendly) -->
+  <div class="overlay hidden" id="upgradesOverlay">
+    <div class="card">
+      <button class="modal-close-x" id="closeUpgradesX" title="Close (Esc)" aria-label="Close Upgrades">×</button>
+      <h2 style="font-size:1.45rem;color:#86efac;margin-bottom:4px;">⚡ Speed &amp; Stamina Upgrades</h2>
+      <p class="subtitle">Click an upgrade or use <span class="kbd">↑</span>/<span class="kbd">↓</span> + <span class="kbd">Enter</span>. Current speed: <b id="upgradeSpeedReadout">9.0</b></p>
+      <div class="menu-list" id="upgradeList"></div>
+      <button class="primary-btn" id="closeUpgradesBtn">Close (Esc)</button>
+    </div>
+  </div>
+
+  <!-- Pause Modal -->
+  <div class="overlay hidden" id="pauseOverlay">
+    <div class="card">
+      <button class="modal-close-x" id="closePauseX" title="Resume (Esc)" aria-label="Close Pause">×</button>
+      <h2 style="font-size:1.5rem;color:#fde047;margin-bottom:6px;">⏸ Paused</h2>
+      <p class="subtitle">Progress saves automatically to this Chromebook.</p>
+      <div class="menu-list">
+        <div class="menu-item">
+          <div><h4>Sound Effects</h4><p id="muteStatusText">Audio is currently ON</p></div>
+          <button class="btn" id="toggleMuteBtn">Toggle Mute (<span class="kbd">V</span>)</button>
+        </div>
+      </div>
+      <button class="primary-btn" id="resumeBtn">Resume Game (<span class="kbd">P</span> / <span class="kbd">Esc</span>)</button>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      // Check if Three.js loaded (school Wi-Fi CDN fallback)
+      if (typeof THREE === 'undefined') {
+        document.getElementById('cdnError').style.display = 'flex';
+        return;
+      }
+
+      // ============================================================
+      // 1. AUDIO ENGINE (Web Audio API - zero external files)
+      // ============================================================
+      const AudioSys = {
+        ctx: null,
+        muted: false,
+        init() {
+          if (!this.ctx) {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (Ctx) this.ctx = new Ctx();
+          }
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+          }
+        },
+        play(type) {
+          if (this.muted || !this.ctx) return;
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+
+          if (type === 'pickup') {
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(520, now);
+            osc.frequency.exponentialRampToValueAtTime(880, now + 0.12);
+            gain.gain.setValueAtTime(0.12, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+            osc.start(now); osc.stop(now + 0.17);
+          } else if (type === 'cluck') {
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(320, now);
+            osc.frequency.exponentialRampToValueAtTime(160, now + 0.08);
+            osc.frequency.setValueAtTime(400, now + 0.1);
+            osc.frequency.exponentialRampToValueAtTime(190, now + 0.2);
+            gain.gain.setValueAtTime(0.11, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+            osc.start(now); osc.stop(now + 0.25);
+          } else if (type === 'deposit') {
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(587, now);
+            osc.frequency.setValueAtTime(784, now + 0.07);
+            osc.frequency.setValueAtTime(1046, now + 0.14);
+            gain.gain.setValueAtTime(0.14, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+            osc.start(now); osc.stop(now + 0.32);
+          } else if (type === 'caught') {
+            osc.type = 'square';
+            osc.frequency.setValueAtTime(180, now);
+            osc.frequency.exponentialRampToValueAtTime(65, now + 0.28);
+            gain.gain.setValueAtTime(0.12, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+            osc.start(now); osc.stop(now + 0.31);
+          } else if (type === 'upgrade') {
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(440, now);
+            osc.frequency.setValueAtTime(659, now + 0.07);
+            osc.frequency.setValueAtTime(880, now + 0.14);
+            gain.gain.setValueAtTime(0.13, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+            osc.start(now); osc.stop(now + 0.28);
+          }
+        }
+      };
+
+      // ============================================================
+      // 2. DATA: EGG RARITIES & 4 UNLOCKABLE MAPS
+      // ============================================================
+      const EGG_TYPES = [
+        { id: 'common',    name: 'Common Egg',    rate: 2,   color: 0xf8fafc, emissive: 0x334155 },
+        { id: 'rare',      name: 'Rare Egg',      rate: 8,   color: 0x38bdf8, emissive: 0x0369a1 },
+        { id: 'epic',      name: 'Epic Egg',      rate: 22,  color: 0xc084fc, emissive: 0x6b21a8 },
+        { id: 'legendary', name: 'Legendary Egg', rate: 60,  color: 0xfbbf24, emissive: 0x92400e },
+        { id: 'mythic',    name: 'Mythic Egg',    rate: 180, color: 0xf43f5e, emissive: 0x9f1239, mythic: true }
+      ];
+
+      const MAPS = [
+        {
+          id: 'farm', name: 'Sunny Farm', cost: 0,
+          desc: 'Easy green pasture • Common to Legendary eggs',
+          sky: 0x7dd3fc, fog: 0xbae6fd, ground: 0x4ade80, groundAlt: 0x22c55e,
+          chickenColor: 0xffffff, patrolSpeed: 4.5, chaseSpeed: 9.0,
+          weights: [56, 28, 12, 4, 0]
+        },
+        {
+          id: 'forest', name: 'Mystic Forest', cost: 250,
+          desc: 'Shaded pine woods • Better Rare & Epic chances',
+          sky: 0x1e3a5f, fog: 0x1e3a5f, ground: 0x166534, groundAlt: 0x14532d,
+          chickenColor: 0xe2e8f0, patrolSpeed: 5.5, chaseSpeed: 11.2,
+          weights: [28, 34, 24, 11, 3]
+        },
+        {
+          id: 'desert', name: 'Desert Canyon', cost: 1000,
+          desc: 'Sunlit dunes & cacti • High Legendary spawns',
+          sky: 0xfbbf24, fog: 0xfde68a, ground: 0xd97706, groundAlt: 0xb45309,
+          chickenColor: 0xfef3c7, patrolSpeed: 6.4, chaseSpeed: 13.5,
+          weights: [10, 22, 34, 24, 10]
+        },
+        {
+          id: 'lava', name: 'Volcanic Lava Isle', cost: 5000,
+          desc: 'Molten rock & lava • Loaded with Mythic eggs!',
+          sky: 0x450a0a, fog: 0x7f1d1d, ground: 0x292524, groundAlt: 0x1c1917,
+          chickenColor: 0xfecaca, patrolSpeed: 7.4, chaseSpeed: 15.8,
+          weights: [0, 8, 22, 38, 32]
+        }
+      ];
+
+      // ============================================================
+      // 3. SAVE STATE (localStorage)
+      // ============================================================
+      const SAVE_KEY = 'stealAnEgg3D_cb_v1';
+      let save = {
+        money: 0,
+        eggsBank: 0,
+        passiveRate: 0,
+        speedLevel: 1,
+        staminaLevel: 1,
+        unlockedMaps: ['farm'],
+        currentMap: 'farm',
+        pedestalEggs: [],
+        hideControls: false
+      };
+
+      try {
+        const raw = localStorage.getItem(SAVE_KEY);
+        if (raw) {
+          save = { ...save, ...JSON.parse(raw) };
+          if (!Array.isArray(save.unlockedMaps) || !save.unlockedMaps.includes('farm')) {
+            save.unlockedMaps = ['farm'];
+          }
+          if (!Array.isArray(save.pedestalEggs)) save.pedestalEggs = [];
+        }
+      } catch (e) {}
+
+      function persistSave() {
+        try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {}
+      }
+
+      const getSpeedEggCost = () => save.speedLevel;
+      const getSpeedMoneyCost = () => Math.floor(80 * Math.pow(1.65, save.speedLevel - 1));
+      const getStaminaMoneyCost = () => Math.floor(120 * Math.pow(1.75, save.staminaLevel - 1));
+      const getBaseSpeed = () => 9.0 + (save.speedLevel - 1) * 1.45;
+      const getMaxStamina = () => 100 + (save.staminaLevel - 1) * 35;
+
+      // ============================================================
+      // 4. DOM REFERENCES & TOAST
+      // ============================================================
+      const canvas = document.getElementById('gameCanvas');
+      const moneyVal = document.getElementById('moneyVal');
+      const incomeVal = document.getElementById('incomeVal');
+      const eggsVal = document.getElementById('eggsVal');
+      const speedLvVal = document.getElementById('speedLvVal');
+      const mapNameVal = document.getElementById('mapNameVal');
+      const audioIcon = document.getElementById('audioIcon');
+      const muteStatusText = document.getElementById('muteStatusText');
+      const statusBanner = document.getElementById('statusBanner');
+      const interactPrompt = document.getElementById('interactPrompt');
+      const toastEl = document.getElementById('toast');
+      const staminaFill = document.getElementById('staminaFill');
+      const keyLegend = document.getElementById('keyLegend');
+      const closeLegendBtn = document.getElementById('closeLegendBtn');
+      const controlsToggleBtn = document.getElementById('controlsToggleBtn');
+
+      function applyControlsVisibility() {
+        keyLegend.classList.toggle('hidden', !!save.hideControls);
+        controlsToggleBtn.style.opacity = save.hideControls ? '0.8' : '1';
+      }
+
+      function toggleControlsLegend(forceState) {
+        save.hideControls = typeof forceState === 'boolean' ? forceState : !save.hideControls;
+        applyControlsVisibility();
+        persistSave();
+        showToast(save.hideControls ? 'Controls hidden (press H or ? to show)' : 'Controls shown');
+      }
+
+      let toastTimer = null;
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2100);
+      }
+
+      function updateHUD() {
+        moneyVal.textContent = Math.floor(save.money).toLocaleString();
+        incomeVal.textContent = save.passiveRate.toLocaleString();
+        eggsVal.textContent = save.eggsBank;
+        speedLvVal.textContent = save.speedLevel;
+        mapNameVal.textContent = activeMapData.name;
+        audioIcon.textContent = AudioSys.muted ? '🔇' : '🔊';
+        muteStatusText.textContent = AudioSys.muted ? 'Audio is MUTED' : 'Audio is currently ON';
+      }
+
+      // ============================================================
+      // 5. MENUS & FULL KEYBOARD NAVIGATION
+      // ============================================================
+      let activeMenu = 'start'; // 'none' | 'start' | 'maps' | 'upgrades' | 'pause'
+      let menuIndex = 0;
+
+      function openMenu(name) {
+        activeMenu = name;
+        menuIndex = 0;
+        startOverlay.classList.toggle('hidden', name !== 'start');
+        mapsOverlay.classList.toggle('hidden', name !== 'maps');
+        upgradesOverlay.classList.toggle('hidden', name !== 'upgrades');
+        pauseOverlay.classList.toggle('hidden', name !== 'pause');
+        if (name === 'maps') renderMapsMenu();
+        if (name === 'upgrades') renderUpgradesMenu();
+      }
+
+      function renderMapsMenu() {
+        mapList.innerHTML = '';
+        MAPS.forEach((m, idx) => {
+          const unlocked = save.unlockedMaps.includes(m.id);
+          const isCurrent = save.currentMap === m.id;
+          const item = document.createElement('div');
+          item.className = 'menu-item' + (isCurrent ? ' active' : '') + (idx === menuIndex ? ' selected' : '');
+          item.innerHTML = `
+            <div>
+              <h4>${m.name} ${isCurrent ? '✅' : ''}</h4>
+              <p>${m.desc}</p>
+            </div>
+          `;
+          item.addEventListener('click', (e) => {
+            if (e.target.tagName !== 'BUTTON' && !isCurrent) {
+              AudioSys.init();
+              menuIndex = idx;
+              selectMapAction(idx);
+            }
+          });
+          const btn = document.createElement('button');
+          btn.className = 'btn ' + (unlocked ? (isCurrent ? '' : 'btn-upgrade') : 'btn-maps');
+          if (isCurrent) {
+            btn.textContent = 'Current';
+            btn.disabled = true;
+          } else if (unlocked) {
+            btn.textContent = 'Travel';
+            btn.onclick = (e) => { e.stopPropagation(); AudioSys.init(); selectMapAction(idx); };
+          } else {
+            btn.textContent = `Unlock $${m.cost.toLocaleString()}`;
+            btn.disabled = save.money < m.cost;
+            btn.onclick = (e) => { e.stopPropagation(); AudioSys.init(); selectMapAction(idx); };
+          }
+          item.appendChild(btn);
+          mapList.appendChild(item);
+        });
+      }
+
+      function selectMapAction(idx) {
+        const m = MAPS[idx];
+        if (!m) return;
+        const unlocked = save.unlockedMaps.includes(m.id);
+        if (unlocked) {
+          if (save.currentMap !== m.id) {
+            save.currentMap = m.id;
+            persistSave();
+            buildMap(m.id);
+            showToast(`Traveled to ${m.name}!`);
+          }
+          openMenu('none');
+        } else if (save.money >= m.cost) {
+          save.money -= m.cost;
+          save.unlockedMaps.push(m.id);
+          save.currentMap = m.id;
+          AudioSys.play('upgrade');
+          persistSave();
+          buildMap(m.id);
+          updateHUD();
+          showToast(`Unlocked ${m.name}!`);
+          openMenu('none');
+        } else {
+          showToast(`Need $${m.cost.toLocaleString()} to unlock ${m.name}`);
+        }
+      }
+
+      function getUpgradeItems() {
+        return [
+          {
+            title: `Speed Up (with Eggs) → Lv.${save.speedLevel + 1}`,
+            desc: `Increases base move speed. You have ${save.eggsBank} eggs.`,
+            btnText: `${getSpeedEggCost()} Eggs`,
+            canBuy: save.eggsBank >= getSpeedEggCost(),
+            buy() {
+              save.eggsBank -= getSpeedEggCost();
+              save.speedLevel += 1;
+              AudioSys.play('upgrade');
+              showToast(`Speed upgraded to Lv.${save.speedLevel}!`);
+            }
+          },
+          {
+            title: `Speed Up (with Cash) → Lv.${save.speedLevel + 1}`,
+            desc: `Alternative cash upgrade for speed.`,
+            btnText: `$${getSpeedMoneyCost().toLocaleString()}`,
+            canBuy: save.money >= getSpeedMoneyCost(),
+            buy() {
+              save.money -= getSpeedMoneyCost();
+              save.speedLevel += 1;
+              AudioSys.play('upgrade');
+              showToast(`Speed upgraded to Lv.${save.speedLevel}!`);
+            }
+          },
+          {
+            title: `Sprint Stamina → Lv.${save.staminaLevel + 1}`,
+            desc: `Longer Shift-sprint burst to escape the chicken.`,
+            btnText: `$${getStaminaMoneyCost().toLocaleString()}`,
+            canBuy: save.money >= getStaminaMoneyCost(),
+            buy() {
+              save.money -= getStaminaMoneyCost();
+              save.staminaLevel += 1;
+              stamina = getMaxStamina();
+              AudioSys.play('upgrade');
+              showToast(`Stamina upgraded to Lv.${save.staminaLevel}!`);
+            }
+          }
+        ];
+      }
+
+      function renderUpgradesMenu() {
+        const speedReadout = document.getElementById('upgradeSpeedReadout');
+        if (speedReadout) speedReadout.textContent = getBaseSpeed().toFixed(1);
+        const items = getUpgradeItems();
+        upgradeList.innerHTML = '';
+        items.forEach((u, idx) => {
+          const el = document.createElement('div');
+          el.className = 'menu-item' + (idx === menuIndex ? ' selected' : '');
+          el.innerHTML = `<div><h4>${u.title}</h4><p>${u.desc}</p></div>`;
+          el.addEventListener('click', (e) => {
+            if (e.target.tagName !== 'BUTTON') {
+              AudioSys.init();
+              menuIndex = idx;
+              selectUpgradeAction(idx);
+            }
+          });
+          const btn = document.createElement('button');
+          btn.className = 'btn btn-upgrade';
+          btn.textContent = u.btnText;
+          btn.disabled = !u.canBuy;
+          btn.onclick = (e) => { e.stopPropagation(); AudioSys.init(); selectUpgradeAction(idx); };
+          el.appendChild(btn);
+          upgradeList.appendChild(el);
+        });
+      }
+
+      function selectUpgradeAction(idx) {
+        const items = getUpgradeItems();
+        const u = items[idx];
+        if (!u) return;
+        if (u.canBuy) {
+          u.buy();
+          persistSave();
+          updateHUD();
+          renderUpgradesMenu();
+        } else {
+          showToast('Not enough eggs or cash!');
+        }
+      }
+
+      // Wire clickable buttons too (optional convenience)
+      document.getElementById('playBtn').onclick = () => { AudioSys.init(); openMenu('none'); };
+      document.getElementById('upgradeBtn').onclick = () => { AudioSys.init(); openMenu(activeMenu === 'upgrades' ? 'none' : 'upgrades'); };
+      document.getElementById('mapsBtn').onclick = () => { AudioSys.init(); openMenu(activeMenu === 'maps' ? 'none' : 'maps'); };
+      document.getElementById('pauseMuteBtn').onclick = () => { AudioSys.init(); openMenu(activeMenu === 'pause' ? 'none' : 'pause'); };
+      controlsToggleBtn.onclick = () => { AudioSys.init(); toggleControlsLegend(); };
+      closeLegendBtn.onclick = () => { AudioSys.init(); toggleControlsLegend(true); };
+      document.getElementById('closeMapsBtn').onclick = () => openMenu('none');
+      document.getElementById('closeMapsX').onclick = () => openMenu('none');
+      document.getElementById('closeUpgradesBtn').onclick = () => openMenu('none');
+      document.getElementById('closeUpgradesX').onclick = () => openMenu('none');
+      document.getElementById('closePauseX').onclick = () => openMenu('none');
+      document.getElementById('resumeBtn').onclick = () => openMenu('none');
+      document.getElementById('toggleMuteBtn').onclick = () => {
+        AudioSys.muted = !AudioSys.muted;
+        updateHUD();
+      };
+
+      // Allow clicking outside modal card to close
+      [mapsOverlay, upgradesOverlay, pauseOverlay].forEach((ov) => {
+        ov.addEventListener('click', (e) => {
+          if (e.target === ov) openMenu('none');
+        });
+      });
+        return new THREE.Mesh(geo, mat);
+      }
+
+      // Player Character (low-poly box rig)
+      const playerGroup = new THREE.Group();
+      const pBody = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.35, 0.75), new THREE.MeshLambertMaterial({ color: 0x38bdf8 }));
+      pBody.position.y = 1.25;
+      const pHead = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.95, 0.95), new THREE.MeshLambertMaterial({ color: 0xfde68a }));
+      pHead.position.y = 2.4;
+      const pBand = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.2, 1.0), new THREE.MeshBasicMaterial({ color: 0xf43f5e }));
+      pBand.position.y = 2.65;
+      const legGeo = new THREE.BoxGeometry(0.38, 0.75, 0.38);
+      const legMat = new THREE.MeshLambertMaterial({ color: 0x1e293b });
+      const legL = new THREE.Mesh(legGeo, legMat); legL.position.set(-0.28, 0.38, 0);
+      const legR = new THREE.Mesh(legGeo, legMat); legR.position.set(0.28, 0.38, 0);
+      const carrySlot = new THREE.Group(); carrySlot.position.set(0, 3.65, 0);
+      playerGroup.add(pBody, pHead, pBand, legL, legR, carrySlot);
+      scene.add(playerGroup);
+
+      // Giant Chicken Guardian (low-poly)
+      const chickenGroup = new THREE.Group();
+      const chickBodyMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+      const chickBody = new THREE.Mesh(new THREE.SphereGeometry(2.1, 10, 8), chickBodyMat);
+      chickBody.scale.set(0.95, 0.92, 1.2); chickBody.position.y = 2.4;
+      const chickHead = new THREE.Mesh(new THREE.SphereGeometry(1.2, 10, 8), chickBodyMat);
+      chickHead.position.set(0, 4.1, 1.7);
+      const comb = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.85, 1.0), new THREE.MeshBasicMaterial({ color: 0xe11d48 }));
+      comb.position.set(0, 5.2, 1.65);
+      const beak = new THREE.Mesh(new THREE.ConeGeometry(0.55, 1.25, 5), new THREE.MeshBasicMaterial({ color: 0xf59e0b }));
+      beak.rotation.x = Math.PI / 2; beak.position.set(0, 3.9, 3.05);
+      const eyeMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
+      const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.24, 0.24), eyeMat); eyeL.position.set(-0.55, 4.35, 2.7);
+      const eyeR = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.24, 0.24), eyeMat); eyeR.position.set(0.55, 4.35, 2.7);
+      const wingGeo = new THREE.BoxGeometry(0.4, 1.5, 2.1);
+      const wingL = new THREE.Mesh(wingGeo, chickBodyMat); wingL.position.set(-2.1, 2.6, 0);
+      const wingR = new THREE.Mesh(wingGeo, chickBodyMat); wingR.position.set(2.1, 2.6, 0);
+      const angerIcon = new THREE.Mesh(new THREE.OctahedronGeometry(0.65, 0), new THREE.MeshBasicMaterial({ color: 0xf43f5e }));
+      angerIcon.position.set(0, 6.6, 1.6); angerIcon.visible = false;
+      chickenGroup.add(chickBody, chickHead, comb, beak, eyeL, eyeR, wingL, wingR, angerIcon);
+      scene.add(chickenGroup);
+
+      // ============================================================
+      // 7. MAP BUILDER & EGG PEDESTALS
+      // ============================================================
+      let activeMapData = MAPS[0];
+      let nestEggs = [];
+
+      function clearGroup(g) { while (g.children.length) g.remove(g.children[0]); }
+
+      function pickEggForMap(map) {
+        const total = map.weights.reduce((a, b) => a + b, 0);
+        let r = Math.random() * total;
+        for (let i = 0; i < map.weights.length; i++) {
+          if (r < map.weights[i]) return EGG_TYPES[i];
+          r -= map.weights[i];
+        }
+        return EGG_TYPES[0];
+      }
+
+      function rebuildPedestalEggs() {
+        clearGroup(pedestalEggsGroup);
+        save.pedestalEggs.slice(-12).forEach((id, idx) => {
+          const type = EGG_TYPES.find(e => e.id === id) || EGG_TYPES[0];
+          const x = -7.5 + (idx % 6) * 3.0;
+          const z = 19.5 + Math.floor(idx / 6) * 2.5;
+          const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.8, 0.5, 8), new THREE.MeshLambertMaterial({ color: 0x78350f }));
+          ped.position.set(x, 0.25, z);
+          const egg = createEggMesh(type, 0.85);
+          egg.position.set(x, 1.15, z);
+          pedestalEggsGroup.add(ped, egg);
+        });
+      }
+
+      function spawnNestEggs() {
+        clearGroup(nestEggsGroup);
+        nestEggs = [];
+        for (let i = 0; i < 6; i++) {
+          const ang = (i / 6) * Math.PI * 2;
+          const type = pickEggForMap(activeMapData);
+          const mesh = createEggMesh(type, 1.15);
+          mesh.position.set(NEST_POS.x + Math.cos(ang) * 3.4, 1.1, NEST_POS.z + Math.sin(ang) * 3.4);
+          nestEggsGroup.add(mesh);
+          nestEggs.push({ mesh, type });
+        }
+      }
+
+      function buildMap(mapId) {
+        activeMapData = MAPS.find(m => m.id === mapId) || MAPS[0];
+        clearGroup(mapGroup);
+        scene.background = new THREE.Color(activeMapData.sky);
+        scene.fog = new THREE.Fog(activeMapData.fog, 32, 95);
+        chickBodyMat.color.setHex(activeMapData.chickenColor);
+
+        const ground = new THREE.Mesh(new THREE.PlaneGeometry(130, 130), new THREE.MeshLambertMaterial({ color: activeMapData.ground }));
+        ground.rotation.x = -Math.PI / 2;
+        mapGroup.add(ground);
+
+        const safeFloor = new THREE.Mesh(new THREE.PlaneGeometry(52, 16), new THREE.MeshLambertMaterial({ color: activeMapData.groundAlt }));
+        safeFloor.rotation.x = -Math.PI / 2;
+        safeFloor.position.set(0, 0.04, 22);
+        mapGroup.add(safeFloor);
+
+        // Barn Fence & Gate
+        const fenceMat = new THREE.MeshLambertMaterial({ color: 0x92400e });
+        const railL = new THREE.Mesh(new THREE.BoxGeometry(19, 1.1, 0.4), fenceMat); railL.position.set(-14.5, 0.8, SAFE_Z);
+        const railR = new THREE.Mesh(new THREE.BoxGeometry(19, 1.1, 0.4), fenceMat); railR.position.set(14.5, 0.8, SAFE_Z);
+        mapGroup.add(railL, railR);
+
+        // Red Barn
+        const barn = new THREE.Mesh(new THREE.BoxGeometry(14, 7, 6), new THREE.MeshLambertMaterial({ color: 0xb91c1c }));
+        barn.position.set(0, 3.5, 29);
+        const roof = new THREE.Mesh(new THREE.ConeGeometry(10.5, 4.2, 4), new THREE.MeshLambertMaterial({ color: 0x451a03 }));
+        roof.rotation.y = Math.PI / 4; roof.position.set(0, 9.0, 29);
+        mapGroup.add(barn, roof);
+
+        // Nest Ring
+        const nestRing = new THREE.Mesh(new THREE.TorusGeometry(4.2, 0.85, 6, 14), new THREE.MeshLambertMaterial({ color: 0xb45309 }));
+        nestRing.rotation.x = Math.PI / 2; nestRing.position.set(NEST_POS.x, 0.5, NEST_POS.z);
+        mapGroup.add(nestRing);
+
+        // Lightweight Props
+        for (let i = 0; i < 14; i++) {
+          const side = i % 2 === 0 ? -1 : 1;
+          const px = side * (14 + Math.random() * 14);
+          const pz = -26 + Math.random() * 38;
+          if (activeMapData.id === 'farm') {
+            const bale = new THREE.Mesh(new THREE.BoxGeometry(2.0, 1.6, 1.6), new THREE.MeshLambertMaterial({ color: 0xeab308 }));
+            bale.position.set(px, 0.8, pz);
+            mapGroup.add(bale);
+          } else if (activeMapData.id === 'forest') {
+            const tree = new THREE.Mesh(new THREE.ConeGeometry(2.2, 6, 6), new THREE.MeshLambertMaterial({ color: 0x15803d }));
+            tree.position.set(px, 3, pz);
+            mapGroup.add(tree);
+          } else if (activeMapData.id === 'desert') {
+            const cactus = new THREE.Mesh(new THREE.BoxGeometry(1.0, 4.2, 1.0), new THREE.MeshLambertMaterial({ color: 0x15803d }));
+            cactus.position.set(px, 2.1, pz);
+            mapGroup.add(cactus);
+          } else if (activeMapData.id === 'lava') {
+            const pool = new THREE.Mesh(new THREE.CircleGeometry(2.2, 8), new THREE.MeshBasicMaterial({ color: 0xf97316 }));
+            pool.rotation.x = -Math.PI / 2; pool.position.set(px, 0.06, pz);
+            mapGroup.add(pool);
+          }
+        }
+
+        playerGroup.position.set(0, 0, 18);
+        carriedEgg = null;
+        clearGroup(carrySlot);
+        chickenChasing = false;
+        chickenGroup.position.set(0, 0, NEST_POS.z + 4.5);
+        spawnNestEggs();
+        rebuildPedestalEggs();
+        updateHUD();
+      }
+
+      // ============================================================
+      // 8. FULL KEYBOARD INPUT & INTERACTION
+      // ============================================================
+      const keys = {};
+      let carriedEgg = null;
+      let chickenChasing = false;
+      let chickenPatrolAngle = 0;
+      let camAngle = 0; // Rotated with Q / E keys
+      let stamina = getMaxStamina();
+      let invulnTimer = 0;
+      let elapsed = 0;
+
+      function tryInteract() {
+        if (activeMenu !== 'none') return;
+        // Drop off egg at barn if carrying
+        if (carriedEgg && playerGroup.position.z >= SAFE_Z - 1.2) {
+          depositEgg();
+          return;
+        }
+        // Pick up closest egg if within reach
+        if (!carriedEgg && invulnTimer <= 0) {
+          let bestIdx = -1;
+          let bestDist = 3.8;
+          nestEggs.forEach((item, i) => {
+            const d = Math.hypot(playerGroup.position.x - item.mesh.position.x, playerGroup.position.z - item.mesh.position.z);
+            if (d < bestDist) { bestDist = d; bestIdx = i; }
+          });
+          if (bestIdx !== -1) {
+            const item = nestEggs[bestIdx];
+            carriedEgg = item.type;
+            nestEggsGroup.remove(item.mesh);
+            nestEggs.splice(bestIdx, 1);
+            clearGroup(carrySlot);
+            carrySlot.add(createEggMesh(carriedEgg, 1.0));
+            chickenChasing = true;
+            AudioSys.play('pickup');
+            AudioSys.play('cluck');
+            showToast(`Stole ${carriedEgg.name}! Sprint back to the Barn!`);
+          }
+        }
+      }
+
+      function depositEgg() {
+        save.eggsBank += 1;
+        save.passiveRate += carriedEgg.rate;
+        save.pedestalEggs.push(carriedEgg.id);
+        if (save.pedestalEggs.length > 12) save.pedestalEggs.shift();
+        AudioSys.play('deposit');
+        showToast(`Placed ${carriedEgg.name}! +$${carriedEgg.rate}/s & +1 Egg`);
+        carriedEgg = null;
+        clearGroup(carrySlot);
+        chickenChasing = false;
+        rebuildPedestalEggs();
+        if (nestEggs.length < 3) spawnNestEggs();
+        persistSave();
+        updateHUD();
+      }
+
+      window.addEventListener('keydown', (e) => {
+        const k = e.key.toLowerCase();
+        if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' ', 'tab'].includes(k)) {
+          e.preventDefault();
+        }
+        AudioSys.init();
+
+        // Start screen
+        if (activeMenu === 'start') {
+          if (k === 'enter' || k === ' ') openMenu('none');
+          return;
+        }
+
+        // Global Menu Toggles
+        if (k === 'escape') {
+          if (activeMenu !== 'none') openMenu('none');
+          return;
+        }
+        if (k === 'p') {
+          openMenu(activeMenu === 'pause' ? 'none' : 'pause');
+          return;
+        }
+        if (k === 'v') {
+          AudioSys.muted = !AudioSys.muted;
+          updateHUD();
+          return;
+        }
+        if (k === 'm' || k === 'tab') {
+          openMenu(activeMenu === 'maps' ? 'none' : 'maps');
+          return;
+        }
+        if (k === 'u') {
+          openMenu(activeMenu === 'upgrades' ? 'none' : 'upgrades');
+          return;
+        }
+        if (k === 'h' || k === 'c') {
+          toggleControlsLegend();
+          return;
+        }
+
+        // Keyboard navigation inside open menus
+        if (activeMenu === 'maps') {
+          if (k === 'arrowup' || k === 'w') { menuIndex = (menuIndex - 1 + MAPS.length) % MAPS.length; renderMapsMenu(); }
+          if (k === 'arrowdown' || k === 's') { menuIndex = (menuIndex + 1) % MAPS.length; renderMapsMenu(); }
+          if (k === 'enter' || k === ' ') selectMapAction(menuIndex);
+          return;
+        }
+        if (activeMenu === 'upgrades') {
+          const count = 3;
+          if (k === 'arrowup' || k === 'w') { menuIndex = (menuIndex - 1 + count) % count; renderUpgradesMenu(); }
+          if (k === 'arrowdown' || k === 's') { menuIndex = (menuIndex + 1) % count; renderUpgradesMenu(); }
+          if (k === 'enter' || k === ' ') selectUpgradeAction(menuIndex);
+          return;
+        }
+
+        keys[k] = true;
+        if (k === ' ' || k === 'f') tryInteract();
+      });
+
+      window.addEventListener('keyup', (e) => {
+        keys[e.key.toLowerCase()] = false;
+      });
+
+      // ============================================================
+      // 9. MAIN LOOP
+      // ============================================================
+      function update(dt) {
+        elapsed += dt;
+        if (save.passiveRate > 0) save.money += save.passiveRate * dt;
+        if (invulnTimer > 0) invulnTimer = Math.max(0, invulnTimer - dt);
+
+        // Camera rotation (Q / E)
+        if (keys['q']) camAngle += 1.9 * dt;
+        if (keys['e']) camAngle -= 1.9 * dt;
+
+        // Movement relative to camera angle
+        let inX = 0, inZ = 0;
+        if (keys['w'] || keys['arrowup']) inZ -= 1;
+        if (keys['s'] || keys['arrowdown']) inZ += 1;
+        if (keys['a'] || keys['arrowleft']) inX -= 1;
+        if (keys['d'] || keys['arrowright']) inX += 1;
+
+        const len = Math.hypot(inX, inZ);
+        if (len > 0) { inX /= len; inZ /= len; }
+
+        const maxStam = getMaxStamina();
+        const sprinting = keys['shift'] && len > 0 && stamina > 2;
+        if (sprinting) stamina = Math.max(0, stamina - 34 * dt);
+        else stamina = Math.min(maxStam, stamina + 20 * dt);
+        staminaFill.style.width = `${(stamina / maxStam) * 100}%`;
+
+        const speed = getBaseSpeed() * (sprinting ? 1.48 : 1.0);
+        const sinC = Math.sin(camAngle), cosC = Math.cos(camAngle);
+        const moveX = inX * cosC + inZ * sinC;
+        const moveZ = -inX * sinC + inZ * cosC;
+
+        playerGroup.position.x = Math.max(-ARENA_HALF_X, Math.min(ARENA_HALF_X, playerGroup.position.x + moveX * speed * dt));
+        playerGroup.position.z = Math.max(ARENA_MIN_Z, Math.min(ARENA_MAX_Z, playerGroup.position.z + moveZ * speed * dt));
+
+        if (len > 0) {
+          playerGroup.rotation.y = Math.atan2(moveX, moveZ);
+          legL.rotation.x = Math.sin(elapsed * (sprinting ? 18 : 12)) * 0.55;
+          legR.rotation.x = -Math.sin(elapsed * (sprinting ? 18 : 12)) * 0.55;
+        } else {
+          legL.rotation.x = 0; legR.rotation.x = 0;
+        }
+
+        // Eggs idle bob + interaction prompt
+        let nearEgg = false;
+        nestEggs.forEach((item, i) => {
+          item.mesh.rotation.y += dt * 1.3;
+          item.mesh.position.y = 1.1 + Math.sin(elapsed * 3.2 + i) * 0.16;
+          if (item.type.mythic) {
+            const hue = (elapsed * 0.35) % 1;
+            item.mesh.material.color.setHSL(hue, 0.9, 0.6);
+          }
+          const d = Math.hypot(playerGroup.position.x - item.mesh.position.x, playerGroup.position.z - item.mesh.position.z);
+          if (d < 3.8) nearEgg = true;
+        });
+
+        // Auto-deposit when deep in safe zone OR prompt with Space/F
+        if (carriedEgg && playerGroup.position.z >= SAFE_Z + 1.0) {
+          depositEgg();
+        }
+
+        if (carriedEgg) {
+          statusBanner.style.display = 'block';
+          statusBanner.classList.add('danger');
+          statusBanner.textContent = `🐔 CHASING! Bring ${carriedEgg.name} to the Barn!`;
+          interactPrompt.style.display = 'none';
+        } else {
+          statusBanner.style.display = 'none';
+          interactPrompt.style.display = nearEgg ? 'block' : 'none';
+        }
+
+        // Giant Chicken AI (chases if carrying egg or player enters nest radius)
+        const distToNest = Math.hypot(playerGroup.position.x - NEST_POS.x, playerGroup.position.z - NEST_POS.z);
+        const playerInSafe = playerGroup.position.z >= SAFE_Z;
+        if (!playerInSafe && (carriedEgg || distToNest < 7.5)) {
+          chickenChasing = true;
+        } else if (playerInSafe) {
+          chickenChasing = false;
+        }
+
+        if (chickenChasing && !playerInSafe) {
+          angerIcon.visible = true;
+          angerIcon.rotation.y += dt * 5;
+          chickBodyMat.color.setHex(0xfda4af);
+          wingL.rotation.z = Math.sin(elapsed * 20) * 0.65;
+          wingR.rotation.z = -Math.sin(elapsed * 20) * 0.65;
+
+          const dx = playerGroup.position.x - chickenGroup.position.x;
+          const dz = playerGroup.position.z - chickenGroup.position.z;
+          const dist = Math.hypot(dx, dz) || 1;
+          chickenGroup.position.x += (dx / dist) * activeMapData.chaseSpeed * dt;
+          chickenGroup.position.z += (dz / dist) * activeMapData.chaseSpeed * dt;
+          chickenGroup.rotation.y = Math.atan2(dx, dz);
+
+          if (dist < 2.6 && invulnTimer <= 0) {
+            AudioSys.play('caught');
+            carriedEgg = null;
+            clearGroup(carrySlot);
+            chickenChasing = false;
+            invulnTimer = 1.6;
+            playerGroup.position.set(0, 0, 19);
+            chickenGroup.position.set(0, 0, NEST_POS.z + 4.5);
+            if (nestEggs.length < 4) spawnNestEggs();
+            showToast('Caught! You dropped the egg and got knocked back to base.');
+          }
+        } else {
+          angerIcon.visible = false;
+          chickBodyMat.color.setHex(activeMapData.chickenColor);
+          wingL.rotation.z = Math.sin(elapsed * 4) * 0.14;
+          wingR.rotation.z = -Math.sin(elapsed * 4) * 0.14;
+
+          chickenPatrolAngle += dt * (activeMapData.patrolSpeed / 6);
+          const tx = NEST_POS.x + Math.cos(chickenPatrolAngle) * 6.5;
+          const tz = NEST_POS.z + Math.sin(chickenPatrolAngle) * 5.2;
+          chickenGroup.position.x += (tx - chickenGroup.position.x) * Math.min(1, dt * 3);
+          chickenGroup.position.z += (tz - chickenGroup.position.z) * Math.min(1, dt * 3);
+          chickenGroup.rotation.y = Math.atan2(tx - chickenGroup.position.x, tz - chickenGroup.position.z);
+        }
+
+        // Orbit-ready chase camera
+        const camDist = 16;
+        const targetX = playerGroup.position.x + Math.sin(camAngle) * camDist;
+        const targetZ = playerGroup.position.z + Math.cos(camAngle) * camDist;
+        camera.position.x += (targetX - camera.position.x) * Math.min(1, dt * 6);
+        camera.position.y = 12.2;
+        camera.position.z += (targetZ - camera.position.z) * Math.min(1, dt * 6);
+        camera.lookAt(playerGroup.position.x, 1.8, playerGroup.position.z);
+
+        updateHUD();
+      }
+
+      let lastTime = performance.now();
+      let saveTick = 0;
+      function animate(now) {
+        requestAnimationFrame(animate);
+        const dt = Math.min((now - lastTime) / 1000, 0.05);
+        lastTime = now;
+
+        if (activeMenu === 'none') {
+          update(dt);
+          saveTick += dt;
+          if (saveTick > 3) { saveTick = 0; persistSave(); }
+        } else {
+          elapsed += dt;
+          camera.position.set(Math.sin(elapsed * 0.25) * 18, 13, 22);
+          camera.lookAt(0, 1.5, -2);
+        }
+        renderer.render(scene, camera);
+      }
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      buildMap(save.currentMap);
+      applyControlsVisibility();
+      updateHUD();
+      requestAnimationFrame(animate);
+    })();
+  </script>
+</body>
+</html>
+```
